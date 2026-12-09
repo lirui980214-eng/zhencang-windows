@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>后台 · 帧藏</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+  .tabs{display:flex;gap:8px;margin:18px 0 20px;flex-wrap:wrap}
+  .tabs button{background:var(--card);border:1px solid var(--line);color:var(--dim);padding:8px 16px;border-radius:9px;cursor:pointer;font-size:14px}
+  .tabs button.on{color:#1a1206;background:linear-gradient(135deg,var(--accent),#ff6a1f);border-color:transparent;font-weight:700}
+  .pane{display:none}.pane.on{display:block}
+  .tblwrap{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:auto}
+  .small{font-size:12.5px;color:var(--dim)}
+</style>
+</head>
+<body>
+<nav class="top"><div class="wrap">
+  <div class="brand"><a href="/" style="color:inherit">帧<span>藏</span></a> <span style="font-size:13px;color:var(--dim);font-weight:400">后台</span></div>
+  <div class="links">
+    <a href="/">首页</a><a href="/account">个人中心</a><a href="#" id="logout">退出</a>
+  </div>
+</div></nav>
+
+<div class="wrap">
+  <section class="pad">
+    <h2 class="sec">总览</h2>
+    <p class="sec" id="whoami">读取中…</p>
+    <div class="stat">
+      <div class="box"><b id="oUsers">—</b><span>注册用户</span></div>
+      <div class="box"><b id="oNew">—</b><span>今日新增</span></div>
+      <div class="box"><b id="oLogin">—</b><span>今日登录</span></div>
+      <div class="box"><b id="oOnline">—</b><span>7 日活跃设备</span></div>
+      <div class="box"><b id="oDl">—</b><span>累计下载</span></div>
+      <div class="box"><b id="oDev">—</b><span>设备总数</span></div>
+      <div class="box"><b id="oActive">—</b><span>正常用户</span></div>
+      <div class="box"><b id="oVer">—</b><span>最新版本</span></div>
+    </div>
+
+    <div class="tabs">
+      <button class="on" data-t="users">用户</button>
+      <button data-t="logs">登录日志</button>
+      <button data-t="codes">邀请码</button>
+      <button data-t="rel">版本发布</button>
+    </div>
+
+    <!-- 用户 -->
+    <div class="pane on" id="p-users">
+      <div class="row" style="margin-bottom:12px">
+        <input id="q" placeholder="搜用户名 / 昵称" style="max-width:260px">
+        <button class="btn sm" id="btnQ">搜索</button>
+        <span class="small" id="utotal"></span>
+        <button class="btn sm ghost" id="btnReload" style="margin-left:auto">刷新</button>
+      </div>
+      <div class="tblwrap"><table>
+        <thead><tr><th>#</th><th>用户名</th><th>剩余</th><th>到期</th><th>邀请</th><th>设备</th><th>最后在线</th><th>状态</th><th>操作</th></tr></thead>
+        <tbody id="ubody"><tr><td colspan="9" class="small">读取中…</td></tr></tbody>
+      </table></div>
+      <div class="msg" id="mu"></div>
+    </div>
+
+    <!-- 日志 -->
+    <div class="pane" id="p-logs">
+      <div class="row" style="margin-bottom:12px"><button class="btn sm ghost" id="btnLogs">刷新</button>
+        <span class="small">最近 100 条账号动作</span></div>
+      <div class="tblwrap"><table>
+        <thead><tr><th>时间</th><th>用户</th><th>动作</th><th>结果</th><th>IP</th><th>UA</th></tr></thead>
+        <tbody id="lbody"><tr><td colspan="6" class="small">读取中…</td></tr></tbody>
+      </table></div>
+    </div>
+
+    <!-- 邀请码 -->
+    <div class="pane" id="p-codes">
+      <div class="card" style="margin-bottom:16px">
+        <h3>生成邀请码</h3>
+        <p class="small" style="margin:6px 0 0">邀请码就是邀请链接的尾巴：把 <code>/register?invite=CODE</code> 发给对方，注册后邀请人自动加天数。</p>
+        <div class="row" style="margin-top:10px">
+          <label style="margin:0">天数</label><input id="cDays" value="30" style="width:90px">
+          <label style="margin:0">数量</label><input id="cNum" value="5" style="width:90px">
+          <label style="margin:0">备注</label><input id="cNote" placeholder="可选，如 内测批次A" style="flex:1">
+          <button class="btn primary sm" id="btnInv">生成邀请码</button>
+        </div>
+        <div class="msg" id="mc"></div>
+        <div id="cOut" class="mono" style="margin-top:8px"></div>
+      </div>
+      <div class="tblwrap"><table>
+        <thead><tr><th>邀请码</th><th>开通天数</th><th>状态</th><th>使用者</th><th>创建</th></tr></thead>
+        <tbody id="ibody"><tr><td colspan="5" class="small">读取中…</td></tr></tbody>
+      </table></div>
+    </div>
+
+    <!-- 发布 -->
+    <div class="pane" id="p-rel">
+      <div class="card" style="margin-bottom:16px">
+        <h3>登记一个版本</h3>
+        <p class="small" style="margin:6px 0 12px">填服务器上安装包的本机路径，或只填文件名（自动去 center\releases\ 找）。上传走下面的上传口。</p>
+        <div class="row">
+          <input id="rVer" placeholder="版本号，如 1.0.34" style="width:160px">
+          <input id="rPath" placeholder="路径 或 文件名" style="flex:1">
+        </div>
+        <textarea id="rNotes" placeholder="更新内容（一行一条）" style="margin-top:10px;height:76px"></textarea>
+        <div class="row" style="margin-top:10px">
+          <button class="btn primary sm" id="btnRel">登记并发布</button>
+          <input type="file" id="rFile" style="max-width:260px">
+          <button class="btn sm" id="btnUp">上传并发布</button>
+        </div>
+        <div class="msg" id="mr"></div>
+      </div>
+      <div class="tblwrap"><table>
+        <thead><tr><th>ID</th><th>版本</th><th>文件</th><th>大小</th><th>下载</th><th>发布</th><th>SHA256</th></tr></thead>
+        <tbody id="rbody"><tr><td colspan="7" class="small">读取中…</td></tr></tbody>
+      </table></div>
+    </div>
+  </section>
+</div>
+
+<script>
+function esc(s){return (s==null?'':String(s)).replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]))}
+function fmtSize(n){if(!n)return '—';var u=['B','KB','MB','GB'],i=0;while(n>=1024&&i<u.length-1){n/=1024;i++}return n.toFixed(i?1:0)+' '+u[i]}
+async function jget(u){var r=await fetch(u);if(!r.ok){var d={};try{d=await r.json()}catch(e){};throw new Error(d.detail||('HTTP '+r.status))}return r.json()}
+async function jpost(u,b){var r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})});
+  var d={};try{d=await r.json()}catch(e){};if(!r.ok)throw new Error(d.detail||'操作失败');return d}
+
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('.pane').forEach(p=>p.classList.remove('on'));
+  document.getElementById('p-'+b.dataset.t).classList.add('on');
+  if(b.dataset.t==='logs')loadLogs();
+});
+
+async function boot(){
+  var me;
+  try{ me=await jget('/api/auth/me'); }catch(e){ location.href='/login?next=/admin'; return; }
+  if(!me.user.is_admin){ document.querySelector('.wrap').innerHTML='<div class="form-card"><h2>需要管理员</h2><p class="tip">这个账号不是管理员。</p><a class="btn" href="/account">去个人中心</a></div>'; return; }
+  document.getElementById('whoami').textContent='管理员：'+me.user.username+'，这里能看到所有注册用户、设备与下载。';
+  var o=await jget('/api/admin/overview');
+  document.getElementById('oUsers').textContent=o.users;
+  document.getElementById('oNew').textContent=o.new_today;
+  document.getElementById('oLogin').textContent=o.login_today;
+  document.getElementById('oOnline').textContent=o.online_7d;
+  document.getElementById('oDl').textContent=o.downloads;
+  document.getElementById('oDev').textContent=o.devices;
+  document.getElementById('oActive').textContent=o.active;
+  try{var rs=await jget('/api/releases'); document.getElementById('oVer').textContent=rs.items.length?('v'+rs.items[0].version):'—';}catch(e){}
+  loadUsers(); loadInvites(); loadRels();
+}
+
+async function loadUsers(q){
+  var tb=document.getElementById('ubody');
+  try{
+    var d=await jget('/api/admin/users?limit=100'+(q?('&q='+encodeURIComponent(q)):''));
+    document.getElementById('utotal').textContent='共 '+d.total+' 人';
+    if(!d.items.length){tb.innerHTML='<tr><td colspan="9" class="small">没有匹配的用户</td></tr>';return}
+    tb.innerHTML=d.items.map((u,i)=>{
+      var st=u.status==='active'?'<span class="badge ok">正常</span>':'<span class="badge bad">停用</span>';
+      var dl=u.permanent?'<span class="badge ok">永久</span>':(u.days_left>0?('<span class="badge '+(u.days_left>7?'ok':'warn')+'">'+u.days_left+' 天</span>'):'<span class="badge bad">0 天</span>');
+      var inv=(u.invited?('<span class="badge ok">邀 '+u.invited+'</span> '):'')+(u.reward_days?('<span class="small">+'+u.reward_days+'天</span>'):'')
+        +(u.invited_by?('<div class="small">来自 '+esc(u.invited_by)+'</div>'):'')
+        +(u.ref_code?('<div class="small mono">'+esc(u.ref_code)+'</div>'):'');
+      return '<tr><td class="small">'+(i+1)+'</td><td>'+esc(u.username)+(u.is_admin?' <span class="badge">站长</span>':'')+'</td><td>'+dl+'</td><td class="small">'+esc(u.expire_text||u.expire_at||'未开通')+'</td><td class="small">'+(inv||'—')+'</td><td>'+u.devices+'</td><td class="small">'+esc(u.last_seen||'—')+'</td><td>'+st+'</td>'
+        +'<td style="white-space:nowrap">'
+        +'<button class="btn sm" data-act="days" data-id="'+u.id+'">+30天</button> '
+        +'<button class="btn sm" data-act="perm" data-id="'+u.id+'" data-st="'+(u.permanent?'off':'on')+'">'+(u.permanent?'取消永久':'设为永久')+'</button> '
+        +'<button class="btn sm" data-act="status" data-id="'+u.id+'" data-st="'+(u.status==='active'?'banned':'active')+'">'+(u.status==='active'?'停用':'启用')+'</button> '
+        +'<button class="btn sm" data-act="unbind" data-id="'+u.id+'">解绑设备</button> '
+        +'<button class="btn sm" data-act="del" data-id="'+u.id+'" data-name="'+esc(u.username)+'">删除</button>'
+        +'</td></tr>';
+    }).join('');
+    tb.querySelectorAll('button[data-act]').forEach(b=>b.onclick=async()=>{
+      var m=document.getElementById('mu'); m.className='msg';
+      try{
+        if(b.dataset.act==='days') await jpost('/api/admin/user/'+b.dataset.id+'/days',{days:30});
+        else if(b.dataset.act==='perm') await jpost('/api/admin/user/'+b.dataset.id+'/permanent',{status:b.dataset.st});
+        else if(b.dataset.act==='status') await jpost('/api/admin/user/'+b.dataset.id+'/status',{status:b.dataset.st});
+        else if(b.dataset.act==='del'){
+          if(!confirm('确定删除账号「'+b.dataset.name+'」？设备与会话记录会一起清掉，不能恢复。')) return;
+          await jpost('/api/admin/user/'+b.dataset.id+'/delete',{});
+        }
+        else await jpost('/api/admin/user/'+b.dataset.id+'/unbind',{});
+        m.className='msg ok'; m.textContent='已执行';
+        loadUsers(document.getElementById('q').value.trim());
+      }catch(e){m.className='msg err';m.textContent=e.message}
+    });
+  }catch(e){tb.innerHTML='<tr><td colspan="9" class="small">'+esc(e.message)+'</td></tr>'}
+}
+
+async function loadLogs(){
+  var tb=document.getElementById('lbody');
+  try{
+    var d=await jget('/api/admin/logs?limit=100');
+    tb.innerHTML=d.items.map(x=>'<tr><td class="small">'+esc(x.at)+'</td><td>'+esc(x.username||('#'+x.uid))+'</td><td>'+esc(x.action)+'</td><td>'+(x.ok?'<span class="badge ok">成功</span>':'<span class="badge bad">失败</span>')+'</td><td class="small">'+esc(x.ip||'')+'</td><td class="small" style="max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(x.ua||'')+'</td></tr>').join('');
+  }catch(e){tb.innerHTML='<tr><td colspan="6" class="small">'+esc(e.message)+'</td></tr>'}
+}
+
+async function loadInvites(){
+  try{
+    var d=await jget('/api/admin/codes');
+    document.getElementById('ibody').innerHTML=d.invites.length?d.invites.map(i=>'<tr><td class="mono" style="color:var(--text)">'+esc(i.code)+'</td><td>'+i.days+'</td><td>'+(i.used_by?'<span class="badge">已用</span>':'<span class="badge ok">可用</span>')+'</td><td>'+esc(i.used_name||'')+'</td><td class="small">'+esc(i.created_at||'')+'</td></tr>').join(''):'<tr><td colspan="5" class="small">还没发过邀请码</td></tr>';
+  }catch(e){}
+}
+
+async function loadRels(){
+  try{
+    var d=await jget('/api/admin/releases');
+    document.getElementById('rbody').innerHTML=d.items.length?d.items.map(r=>'<tr><td>'+r.id+'</td><td>v'+esc(r.version)+'</td><td class="small">'+esc(r.filename)+'</td><td>'+fmtSize(r.size)+'</td><td>'+r.count+'</td><td class="small">'+esc(r.published_at)+'</td><td class="mono">'+esc((r.sha256||'').slice(0,16))+'…</td></tr>').join(''):'<tr><td colspan="7" class="small">还没发布版本</td></tr>';
+  }catch(e){}
+}
+
+document.getElementById('btnQ').onclick=()=>loadUsers(document.getElementById('q').value.trim());
+document.getElementById('q').addEventListener('keydown',e=>{if(e.key==='Enter')loadUsers(e.target.value.trim())});
+document.getElementById('btnReload').onclick=()=>loadUsers(document.getElementById('q').value.trim());
+document.getElementById('btnLogs').onclick=loadLogs;
+
+document.getElementById('btnInv').onclick=async()=>{
+  var m=document.getElementById('mc'); m.className='msg';
+  try{ var d=await jpost('/api/admin/invite',{days:+document.getElementById('cDays').value,count:+document.getElementById('cNum').value});
+    document.getElementById('cOut').textContent=d.codes.join('\n'); m.className='msg ok'; m.textContent='已生成 '+d.codes.length+' 条邀请码';
+    loadInvites();
+  }catch(e){m.className='msg err';m.textContent=e.message}
+};
+document.getElementById('btnRel').onclick=async()=>{
+  var m=document.getElementById('mr'); m.className='msg';
+  try{ var d=await jpost('/api/admin/release',{version:document.getElementById('rVer').value.trim(),path:document.getElementById('rPath').value.trim(),notes:document.getElementById('rNotes').value});
+    m.className='msg ok'; m.textContent='已发布 v'+d.version+'（'+fmtSize(d.size)+'）'; loadRels();
+  }catch(e){m.className='msg err';m.textContent=e.message}
+};
+document.getElementById('btnUp').onclick=async()=>{
+  var m=document.getElementById('mr'); var f=document.getElementById('rFile').files[0];
+  var v=document.getElementById('rVer').value.trim();
+  if(!f){m.className='msg err';m.textContent='先选安装包文件';return}
+  if(!v){m.className='msg err';m.textContent='先填版本号';return}
+  var fd=new FormData(); fd.append('version',v); fd.append('notes',document.getElementById('rNotes').value); fd.append('file',f);
+  m.className='msg'; m.textContent='上传中，大包要等一会…';
+  try{ var r=await fetch('/api/admin/release/upload',{method:'POST',body:fd}); var d=await r.json();
+    if(!r.ok) throw new Error(d.detail||'上传失败');
+    m.className='msg ok'; m.textContent='已上传并发布 v'+d.version; loadRels();
+  }catch(e){m.className='msg err';m.textContent=e.message}
+};
+document.getElementById('logout').onclick=async e=>{e.preventDefault();await fetch('/api/auth/logout',{method:'POST'});location.href='/'};
+boot();
+</script>
+</body>
+</html>

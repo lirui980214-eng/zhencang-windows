@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>登录 · 帧藏</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<nav class="top"><div class="wrap">
+  <div class="brand"><a href="/" style="color:inherit">帧<span>藏</span></a></div>
+  <div class="links"><a href="/">首页</a><a href="/download">下载</a><a href="/register">注册</a></div>
+</div></nav>
+
+<div class="wrap narrow">
+  <div class="form-card">
+    <h2>登录</h2>
+    <p class="tip">用帧藏账号登录，客户端与网页共用同一个账号。</p>
+    <form id="f">
+      <label>用户名</label>
+      <input id="u" autocomplete="username" placeholder="用户名">
+      <label>密码</label>
+      <input id="p" type="password" autocomplete="current-password" placeholder="密码">
+      <div class="msg" id="m"></div>
+      <button class="btn primary" type="submit" style="width:100%;margin-top:8px">登录</button>
+    </form>
+    <p class="tip" style="margin-top:16px">还没有账号？<a href="/register">去注册</a></p>
+  </div>
+</div>
+
+<script>
+var q=new URLSearchParams(location.search), next=q.get('next')||'';
+document.getElementById('f').addEventListener('submit',async function(e){
+  e.preventDefault();
+  var m=document.getElementById('m'); m.className='msg'; m.textContent='登录中…';
+  try{
+    var r=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({username:document.getElementById('u').value.trim(),
+                           password:document.getElementById('p').value})});
+    var d=await r.json();
+    if(!r.ok){m.className='msg err';m.textContent=d.detail||'登录失败';return}
+    m.className='msg ok'; m.textContent='登录成功，正在跳转…';
+    location.href= next || (d.is_admin?'/admin':'/account');
+  }catch(err){m.className='msg err';m.textContent='网络异常，检查服务是否在跑'}
+});
+</script>
+</body>
+</html>

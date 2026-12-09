@@ -1,0 +1,599 @@
+/* 清理板块：DupFinder 形态 —— 左设置栏 / 中重复组 / 右组内文件网格 / 底部标记栏 */
+#cleanPane {
+  position: relative;
+  padding: 0;
+  overflow: hidden;
+}
+
+.clWrap {
+  display: grid;
+  grid-template-columns: 288px 340px minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
+}
+
+/* ---------------- 左栏 ---------------- */
+.clLeft {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 10px 14px;
+  background: var(--bg);
+  border-right: 1px solid var(--line);
+  overflow: auto;
+}
+
+.clPanel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.clPanelHead {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.clSubHead { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+.clSeg {
+  display: flex;
+  background: var(--panel2);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 3px;
+  gap: 3px;
+}
+.clSeg button {
+  flex: 1;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  padding: 6px 0;
+  border-radius: 5px;
+  cursor: pointer;
+  font-family: inherit;
+}
+.clSeg button.on { background: #23282f; color: var(--text); box-shadow: inset 0 0 0 1px var(--accent-dim); }
+
+/* 盘符行 */
+.clDrives { display: flex; flex-direction: column; gap: 6px; }
+.clDrive {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 6px;
+  border-radius: 6px;
+  background: var(--panel2);
+}
+.clDrive input { accent-color: var(--accent); }
+.clDriveName { flex: 1; min-width: 0; font-size: 12px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.clDriveName i { font-style: normal; color: var(--muted); margin-left: 6px; }
+.clDriveSize { flex: none; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+.clFolders { display: flex; flex-direction: column; gap: 5px; max-height: 150px; overflow: auto; }
+.clFolderRow {
+  display: flex; align-items: center; gap: 6px;
+  background: var(--panel2); border-radius: 6px; padding: 4px 6px;
+}
+.clFolderRow span {
+  flex: 1; min-width: 0; font-size: 11px; color: var(--text);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  direction: rtl; text-align: left;
+}
+.clFolderRow button {
+  flex: none; border: 0; background: transparent; color: var(--muted);
+  cursor: pointer; font-size: 11px;
+}
+.clFolderRow button:hover { color: var(--danger); }
+.clFolderRow .clFCount {
+  flex: none; font-style: normal; font-size: 10px; color: var(--muted);
+  white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+
+/* 选文件夹弹窗 */
+.clPickMask {
+  position: fixed; inset: 0; z-index: 60;
+  background: rgba(0, 0, 0, .55);
+  display: flex; align-items: center; justify-content: center;
+}
+.clPickMask[hidden] { display: none; }
+.clPickWin {
+  width: min(520px, 78vw); max-height: min(560px, 76vh);
+  display: flex; flex-direction: column;
+  background: var(--panel); border: 1px solid var(--line);
+  border-radius: 10px; overflow: hidden;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, .5);
+}
+.clPickHead {
+  display: flex; align-items: center; gap: 8px;
+  padding: 9px 10px; border-bottom: 1px solid var(--line);
+  font-size: 12px; color: var(--text);
+}
+.clPickHead span {
+  flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  direction: rtl; text-align: left; font-size: 11px; color: var(--muted);
+}
+.clPickHead button {
+  flex: none; border: 0; background: transparent; color: var(--muted);
+  cursor: pointer; font-size: 12px;
+}
+.clPickHead button:hover { color: var(--text); }
+.clPickBody { flex: 1; min-height: 140px; overflow: auto; padding: 6px; }
+.clPickRow {
+  padding: 6px 8px; border-radius: 6px; cursor: pointer;
+  font-size: 12px; color: var(--text);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.clPickRow:hover { background: var(--panel2); }
+.clPickFoot {
+  display: flex; gap: 8px; justify-content: flex-end;
+  padding: 8px 10px; border-top: 1px solid var(--line);
+}
+.clPickFoot .primary {
+  border-color: var(--accent-dim); color: var(--accent);
+  background: linear-gradient(180deg, #2a2418, #221d14);
+}
+
+.clAddRow { display: flex; gap: 6px; }
+.clAddRow .clInp { flex: 1; min-width: 0; }
+.clAddRow .clMini { flex: none; padding: 5px 10px; }
+.clDriveBtns { display: flex; gap: 6px; }
+.clDriveBtns .clMini { flex: 1; }
+
+.clMini {
+  background: var(--panel2);
+  border: 1px solid var(--line);
+  color: var(--text);
+  border-radius: 6px;
+  font-size: 12px;
+  padding: 5px 10px;
+  cursor: pointer;
+  font-family: inherit;
+  white-space: nowrap;
+}
+.clMini:hover { border-color: var(--accent-dim); }
+.clMini.danger { border-color: #5a2a26; color: #e0857d; }
+.clMini.danger:hover { background: #2a1716; }
+
+.clInp {
+  flex: 1; min-width: 0;
+  background: var(--panel2);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 12px;
+  padding: 6px 8px;
+  outline: none;
+  font-family: inherit;
+}
+.clInp:focus { border-color: var(--accent-dim); }
+
+.clHint { font-size: 11px; color: var(--muted); line-height: 1.5; }
+
+/* 扫描范围 */
+.clMinRow { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+.clNum {
+  width: 56px;
+  background: var(--panel2);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 12px;
+  padding: 5px 6px;
+  text-align: right;
+  outline: none;
+  font-family: inherit;
+}
+.clUnit { font-size: 12px; color: var(--muted); }
+
+.clTypes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 4px; }
+.clChk { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text); cursor: pointer; }
+.clChk input { accent-color: var(--accent); }
+.clChk.wide { grid-column: 1 / -1; }
+
+.clThrRow { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--muted); }
+.clThrRow b { color: var(--text); font-variant-numeric: tabular-nums; }
+.clRange { width: 100%; accent-color: var(--accent); }
+
+.clScanBtn {
+  border: 1px solid var(--accent-dim);
+  background: linear-gradient(180deg, #2a2418, #221d14);
+  color: var(--accent);
+  border-radius: 8px;
+  padding: 9px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+}
+.clScanBtn:hover { filter: brightness(1.12); }
+.clScanBtn.stop { border-color: #5a2a26; background: linear-gradient(180deg, #2a1716, #201211); color: #e0857d; }
+
+.clStats { display: flex; gap: 6px; }
+.clStatBox {
+  flex: 1;
+  background: var(--panel2);
+  border-radius: 7px;
+  padding: 7px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.clStatBox b { font-size: 14px; color: var(--text); font-variant-numeric: tabular-nums; }
+.clStatBox span { font-size: 11px; color: var(--muted); }
+
+.clLink {
+  background: transparent; border: 0; color: var(--muted);
+  font-size: 12px; padding: 2px 0; cursor: pointer; text-align: left;
+  font-family: inherit;
+}
+.clLink:hover { color: var(--accent); }
+
+/* ---------------- 中栏：组列表 ---------------- */
+.clMid {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--bg);
+  border-right: 1px solid var(--line);
+}
+
+.clTabs { display: flex; gap: 2px; padding: 8px 8px 0; border-bottom: 1px solid var(--line); }
+.clTabs button {
+  flex: 1;
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 13px;
+  padding: 7px 4px;
+  border-radius: 7px 7px 0 0;
+  cursor: pointer;
+  font-family: inherit;
+  display: flex; align-items: center; justify-content: center; gap: 5px;
+}
+.clTabs button i { font-style: normal; font-variant-numeric: tabular-nums; }
+.clTabs button.on { background: #1f242a; color: var(--text); box-shadow: inset 0 2px 0 var(--accent); }
+
+.clSearchRow { padding: 8px; }
+.clSearch {
+  width: 100%;
+  background: var(--panel2);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  color: var(--text);
+  font-size: 12px;
+  padding: 7px 9px;
+  outline: none;
+  font-family: inherit;
+}
+.clSearch:focus { border-color: var(--accent-dim); }
+
+.clGroups { flex: 1; min-height: 0; overflow: auto; padding: 0 8px 8px; }
+
+.clGroup {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 10px;
+  margin-bottom: 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  cursor: pointer;
+}
+.clGroup:hover { background: #191d22; }
+.clGroup.on { border-color: var(--accent-dim); background: #1d2026; }
+.clGIcon {
+  flex: none;
+  width: 30px; height: 30px;
+  border-radius: 6px;
+  background: #23282f;
+  color: var(--muted);
+  font-size: 11px;
+  display: flex; align-items: center; justify-content: center;
+}
+.clGIcon.sim { background: #2a2320; color: #c8a06a; }
+.clGMid { flex: 1; min-width: 0; }
+.clGTop { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text); }
+.clGTop .num { font-variant-numeric: tabular-nums; }
+.clGTop .badge {
+  position: static; inset: auto;
+  font-size: 10px; padding: 1px 6px; border-radius: 20px;
+  background: #3a2222; color: #e0857d; border: 1px solid #5a2a26;
+}
+.clGType { font-size: 11px; color: var(--muted); margin-top: 3px; }
+.clGRight { flex: none; text-align: right; }
+.clGSize { font-size: 14px; color: var(--text); font-variant-numeric: tabular-nums; }
+.clGFree { font-size: 11px; color: var(--muted); }
+
+.clEmpty2 { padding: 28px 12px; text-align: center; font-size: 12px; color: var(--muted); line-height: 1.8; }
+
+.clMidFoot {
+  padding: 7px 10px;
+  border-top: 1px solid var(--line);
+  font-size: 11px;
+  color: var(--muted);
+  background: var(--panel);
+}
+
+/* ---------------- 右栏：组内文件 ---------------- */
+.clRight {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--bg);
+}
+
+.clHead { padding: 10px 14px 8px; border-bottom: 1px solid var(--line); }
+.clHeadTop { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
+.clHeadTop b { font-size: 14px; color: var(--text); }
+.clHeadTop span { font-size: 13px; color: var(--muted); }
+.clHeadMeta { font-size: 12px; color: var(--muted); margin-top: 5px; }
+
+.clRuleRow { display: flex; align-items: center; gap: 8px; padding: 9px 14px; border-bottom: 1px solid var(--line); }
+.clSpacer { flex: 1; }
+.clSel {
+  background: var(--panel2);
+  border: 1px solid var(--line);
+  color: var(--text);
+  border-radius: 6px;
+  padding: 5px 8px;
+  font-size: 12px;
+  outline: none;
+  font-family: inherit;
+}
+
+.clGrpBar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  flex-wrap: nowrap;
+}
+.clGrpBar #clGrpInfo { white-space: nowrap; }
+.clGrpBar #clGrpInfo b { color: #e0857d; }
+.clGrpHint { flex: 1; min-width: 0; font-size: 10px; color: var(--muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.clDelGroup {
+  border: 1px solid #5a2a26;
+  background: linear-gradient(180deg, #2a1716, #201211);
+  color: #e0857d;
+  border-radius: 6px;
+  padding: 5px 12px;
+  font-size: 12px;
+  cursor: pointer;
+  font-family: inherit;
+}
+.clDelGroup:disabled { opacity: .4; cursor: not-allowed; }
+
+.clFiles {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 14px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(212px, 1fr));
+  /* 行高必须写死 max-content：只写 align-content:start 时，行数一多（超过一屏）
+     Chromium 会把 auto 行压扁到几十像素，缩略图高度被 flex 收缩成 0，
+     卡片就只剩一排按钮 —— 内嵌 WebView2 上必现。 */
+  grid-auto-rows: max-content;
+  gap: 12px;
+  align-content: start;
+  position: relative;
+  /* 框选时不许选中文字/图片，否则拖出来的是一层蓝色选区 */
+  user-select: none;
+  -webkit-user-select: none;
+}
+.clFiles img { -webkit-user-drag: none; user-drag: none; }
+
+.clFile {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-height: 208px;      /* 缩略图 118 + 按钮 30 + 信息 ~60 */
+  cursor: pointer;
+}
+.clFile:hover { border-color: #3a4048; }
+.clFile.keep { border-color: #3f6b48; }
+.clFile.mark { border-color: #5a2a26; background: #1f1614; }
+.clFile.sel { box-shadow: 0 0 0 1px var(--accent-dim); }
+
+.clThumbWrap {
+  position: relative;
+  height: 118px;
+  flex: 0 0 118px;        /* 不许被卡片当成弹性项压扁 */
+  min-height: 118px;
+  background: #0f1215;
+  display: flex; align-items: center; justify-content: center;
+  overflow: hidden;
+}
+.clThumbWrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.clThumbWrap .glyph { font-size: 12px; color: var(--muted); letter-spacing: .08em; }
+.clThumbWrap.nothumb::before {
+  content: '缩略图生成失败';
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; color: #6b737c;
+}
+.kindTag {
+  position: absolute; right: 7px; bottom: 7px;
+  font-size: 10px; padding: 1px 6px; border-radius: 4px;
+  background: rgba(0, 0, 0, .66); color: #cfd6dd; border: 1px solid #2a2f36;
+}
+
+/* 分页条：横跨整个网格 */
+.clPager {
+  grid-column: 1 / -1;
+  display: flex; align-items: center; justify-content: center; gap: 12px;
+  padding: 10px 4px 4px; font-size: 11px; color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.clPager b { color: var(--text); }
+.clPager button {
+  background: var(--panel2); border: 1px solid var(--line); color: var(--text);
+  border-radius: 6px; padding: 4px 10px; cursor: pointer;
+  font-size: 11px; font-family: inherit;
+}
+.clPager button:disabled { opacity: .38; cursor: default; }
+.clPager button:hover:not(:disabled) { border-color: var(--accent-dim); }
+.clBadge {
+  position: absolute; top: 7px; left: 7px;
+  font-size: 10px; padding: 2px 7px; border-radius: 20px;
+  background: #3a2222; color: #f0a49d; border: 1px solid #5a2a26;
+}
+.clBadge.keep { background: #1d3324; color: #8fcf9d; border-color: #3f6b48; }
+
+.clFileBtns { display: flex; }
+.clFileBtns button {
+  flex: 1;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: #22272d;
+  color: var(--muted);
+  font-size: 12px;
+  padding: 6px 0;
+  cursor: pointer;
+  font-family: inherit;
+}
+.clFileBtns button:first-child { border-right: 1px solid var(--line); }
+.clFileBtns button.on { background: #24301f; color: #a8d48f; }
+.clFileBtns button.del.on { background: #3a2222; color: #f0a49d; }
+
+.clFileBody { padding: 8px 9px 9px; display: flex; flex-direction: column; gap: 3px; }
+.clFName { font-size: 12px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.clFPath {
+  font-size: 11px; color: var(--muted);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  direction: rtl; text-align: left;
+}
+.clFMeta { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); }
+.clFMeta .lib { color: #8fcf9d; }
+.clFMeta .db { color: #8fb6d8; }
+
+/* 拖框 */
+.clRubber {
+  position: absolute;
+  border: 1px dashed var(--accent-dim);
+  background: rgba(216, 165, 87, .12);
+  pointer-events: none;
+  z-index: 5;
+}
+
+/* 底部全局标记栏 */
+.clMarkBar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+  font-size: 11px;
+  flex-wrap: nowrap;
+}
+.clMarkBar > * { white-space: nowrap; }
+.clMarkBar .clMini, .clMarkBar .clLink { padding: 5px 8px; font-size: 11px; }
+.clMarkText { color: var(--text); font-variant-numeric: tabular-nums;
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.clMarkText b { color: #e0857d; }
+.clRecycle {
+  border: 1px solid var(--accent-dim);
+  background: linear-gradient(180deg, #2a2418, #221d14);
+  color: var(--accent);
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+}
+.clRecycle:disabled { opacity: .4; cursor: not-allowed; }
+
+/* 底部进度条 */
+.clProgressBar {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 3px;
+  background: transparent;
+}
+.clProgressBar i {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: linear-gradient(90deg, var(--accent-dim), var(--accent));
+  transition: width .25s ease;
+}
+.clProgressBar span {
+  display: none;
+}
+.clProgressBar i.indet {
+  width: 32% !important;
+  transition: none;
+  animation: clSlide 1.1s linear infinite;
+}
+@keyframes clSlide {
+  0%   { transform: translateX(-100%); }
+  100% { transform: translateX(320%); }
+}
+
+/* 窄屏堆叠 */
+@media (max-width: 1100px) {
+  .clWrap { grid-template-columns: 260px minmax(0, 1fr); grid-template-rows: 1fr 1fr; }
+  .clRight { grid-column: 2; grid-row: 1; }
+  .clMid { grid-column: 1; grid-row: 1 / span 2; }
+  .clLeft { grid-column: 1; grid-row: 2; }
+}
+
+/* 面板内预览：图片大图 / 视频播放 */
+.clPrevMask {
+  position: fixed; inset: 0; z-index: 900;
+  background: rgba(0, 0, 0, .84);
+  display: flex; align-items: center; justify-content: center;
+  padding: 3vh 3vw;
+}
+.clPrevBox {
+  background: #14181d; border: 1px solid var(--line); border-radius: 10px;
+  max-width: 94vw; max-height: 92vh;
+  display: flex; flex-direction: column; overflow: hidden;
+  box-shadow: 0 18px 60px rgba(0, 0, 0, .55);
+}
+.clPrevHead {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 12px; border-bottom: 1px solid var(--line);
+  font-size: 12px; color: var(--muted);
+}
+.clPrevHead b {
+  color: #e8edf2; font-size: 13px; font-weight: 500;
+  max-width: 46vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.clPrevClose {
+  margin-left: auto; border: 0; background: #22272d; color: #cfd6dd;
+  border-radius: 6px; padding: 4px 12px; cursor: pointer;
+  font-family: inherit; font-size: 12px;
+}
+.clPrevClose:hover { background: #2c333a; }
+.clPrevBody {
+  flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center;
+  background: #0b0e11; padding: 8px;
+}
+.clPrevBody img { max-width: 88vw; max-height: 74vh; object-fit: contain; display: block; cursor: zoom-in; }
+.clPrevBody img.zoom { max-width: none; max-height: none; cursor: zoom-out; }
+.clPrevBody video { max-width: 88vw; max-height: 74vh; background: #000; display: block; }
+.clPrevFoot {
+  padding: 7px 12px; font-size: 11px; color: var(--muted);
+  border-top: 1px solid var(--line); word-break: break-all;
+}

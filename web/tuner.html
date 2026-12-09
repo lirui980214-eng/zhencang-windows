@@ -1,0 +1,995 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>帧藏调音 · 内置调音台</title>
+<style>
+  :root{
+    --bg:#0e1013; --card:#15181c; --card2:#1b1f24;
+    --text:#e7eaee; --sub:#8b939d; --accent:#d8a557; --accent-dim:#8a6a37;
+    --warn:#e0a94a; --danger:#c4574f;
+    --line:#262b31;
+  }
+  *{box-sizing:border-box;}
+  [hidden]{display:none !important;}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+    font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;}
+  body{padding:12px 14px 26px;}
+  header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;}
+  h1{font-size:19px;margin:0;letter-spacing:.5px;}
+  .grow{flex:1;}
+  .master{display:flex;align-items:center;gap:8px;flex:none;
+    padding:3px 10px 3px 5px;border:1px solid var(--line);border-radius:22px;
+    background:#12161a;transition:.18s;cursor:pointer;}
+  .master.on{border-color:rgba(216,165,87,.45);background:rgba(216,165,87,.08);}
+  .master span{font-size:11.5px;color:var(--sub);white-space:nowrap;}
+  .master.on span{color:var(--accent);}
+  button{background:#1b1f24;color:var(--text);border:1px solid var(--line);
+    border-radius:9px;padding:8px 13px;font-size:13px;cursor:pointer;
+    transition:.15s;font-family:inherit;}
+  button:hover{background:#22262c;border-color:rgba(216,165,87,.4);}
+  button.on{background:rgba(216,165,87,.16);border-color:var(--accent);color:var(--accent);}
+  button.mini{padding:4px 9px;font-size:12px;border-radius:7px;}
+  button.mini.danger{color:#d98b84;border-color:rgba(196,87,79,.38);}
+  button.mini.danger:hover{background:rgba(196,87,79,.16);border-color:rgba(196,87,79,.6);}
+  select{background:#1b1f24;color:var(--text);border:1px solid var(--line);
+    border-radius:9px;padding:8px 10px;font-size:13px;font-family:inherit;}
+
+  /* 抽屉里只有一列：频谱 / 频响曲线 / 增益 / EQ / 压缩 / 限幅，从上往下排 */
+  .layout{display:block;}
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;
+    padding:14px;margin-bottom:12px;}
+  .card h2{font-size:13px;margin:0 0 10px;font-weight:600;letter-spacing:.4px;
+    display:flex;align-items:center;gap:8px;}
+  .card h2 .hint{font-weight:400;color:var(--sub);font-size:11px;}
+  .hintline{font-size:11px;color:var(--sub);line-height:1.6;margin:6px 0 0;}
+
+  canvas{display:block;width:100%;border-radius:10px;background:#08090b;
+    border:1px solid var(--line);}
+  #spectrum{height:200px;}
+  #eqcurve{height:150px;}
+
+  .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .row.tight{gap:6px;}
+  .spacer{flex:1;}
+
+  .slider{margin:9px 0 4px;}
+  .slider .top{display:flex;justify-content:space-between;font-size:12px;
+    color:var(--sub);margin-bottom:3px;}
+  .slider .top b{color:var(--accent);font-weight:600;font-variant-numeric:tabular-nums;}
+  input[type=range]{width:100%;-webkit-appearance:none;appearance:none;height:22px;background:transparent;}
+  input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:3px;
+    background:#2a2f36;}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;
+    border-radius:50%;background:var(--accent);margin-top:-5.5px;cursor:pointer;
+    box-shadow:0 0 0 3px rgba(216,165,87,.18);}
+  input[type=range]::-moz-range-track{height:4px;border-radius:3px;background:#2a2f36;}
+  input[type=range]::-moz-range-thumb{width:15px;height:15px;border:none;border-radius:50%;
+    background:var(--accent);cursor:pointer;}
+
+  .eqrow{display:grid;grid-template-columns:44px minmax(0,1fr) 42px 16px;gap:6px;
+    align-items:center;padding:3px 0;}
+  .eqrow span{font-size:11px;color:var(--sub);}
+  .eqrow b{font-size:11px;color:var(--accent);text-align:right;font-variant-numeric:tabular-nums;}
+  .eqrow .del{color:var(--sub);cursor:pointer;font-size:14px;padding:0 2px;}
+  .eqrow .del:hover{color:#E4572E;}
+
+  .sw{display:flex;align-items:center;justify-content:space-between;padding:6px 0;
+    border-bottom:1px dashed var(--line);cursor:pointer;user-select:none;}
+  .sw:last-child{border-bottom:none;}
+  .sw label{font-size:13px;}
+  .sw small{display:block;color:var(--sub);font-size:11px;margin-top:2px;}
+
+  .switch{position:relative;display:inline-block;width:40px;height:23px;flex:none;cursor:pointer;}
+  .switch input{opacity:0;width:0;height:0;}
+  .switch i{position:absolute;inset:0;background:#2a3038;border-radius:23px;
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);
+    transition:.18s;cursor:pointer;}
+  .switch i:before{content:"";position:absolute;width:17px;height:17px;left:3px;top:3px;
+    background:#8b939d;border-radius:50%;transition:.18s;}
+  .switch input:checked + i{background:rgba(216,165,87,.32);}
+  .switch input:checked + i:before{transform:translateX(17px);background:var(--accent);}
+
+  code{font-family:ui-monospace,Consolas,monospace;font-size:11px;color:#f0d9a8;
+    background:rgba(216,165,87,.08);padding:1px 4px;border-radius:4px;}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);
+    background:#1b1f24;border:1px solid var(--line);color:var(--text);padding:10px 16px;
+    border-radius:10px;font-size:13px;opacity:0;pointer-events:none;transition:.22s;z-index:99;}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+  .cusBar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:-4px 0 12px;
+    padding:8px 10px;background:var(--card);border:1px solid var(--line);border-radius:10px;}
+  .cusBar input{flex:1 1 170px;min-width:0;background:#1b1f24;color:var(--text);
+    border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-size:12.5px;
+    font-family:inherit;}
+  .cusBar input:focus{outline:none;border-color:var(--accent-dim);}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>帧藏<span style="color:var(--accent)">调音</span></h1>
+  <div class="master" id="masterWrap" title="关掉＝原始音源直通；开着＝走 EQ / 压缩 / 限幅">
+    <div class="switch"><input type="checkbox" id="masterSw"><i></i></div>
+    <span id="masterTxt">点开关启动调音</span>
+  </div>
+  <span class="grow"></span>
+  <select id="presetSel"></select>
+  <button id="btnSaveCus" class="mini">存为自定义</button>
+  <button id="btnDelCus" class="mini danger" hidden>删除</button>
+</header>
+<div class="cusBar" id="cusBar" hidden>
+  <input id="cusName" type="text" maxlength="18" placeholder="给这套参数起个名，比如「夜听·人声」">
+  <button id="btnCusOk" class="mini">保存</button>
+  <button id="btnCusCancel" class="mini">取消</button>
+</div>
+
+<div class="layout">
+
+  <!-- 一列到底 -->
+  <div>
+    <div class="card">
+      <h2>实时频谱 <span class="hint" id="srcState">未启动</span></h2>
+      <canvas id="spectrum"></canvas>
+    </div>
+
+    <div class="card">
+      <h2>EQ 实际频响 <span class="hint">这条线就是耳朵听到的，不是示意图</span></h2>
+      <canvas id="eqcurve"></canvas>
+      <p class="hintline">频响由各段的 BiquadFilter 实测叠加而来（<code>getFrequencyResponse</code>）。改一段增益，这条线立刻动。</p>
+    </div>
+
+    <div class="card">
+      <h2>增益</h2>
+      <div id="gainBox"></div>
+    </div>
+
+    <div class="card">
+      <h2>前级 EQ <span class="hint" id="eqCount"></span></h2>
+      <div class="sw">
+        <div><label>启用 EQ</label><small>关掉就是一条平线</small></div>
+        <label class="switch"><input type="checkbox" id="eqOn"><i></i></label>
+      </div>
+      <div id="qBox"></div>
+      <div id="eqBox"></div>
+      <div class="row tight" style="margin-top:8px">
+        <button class="mini" id="btnAddBand">+ 加一段</button>
+        <button class="mini" id="btnFlat">全部归零</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>压缩 MBC <span class="hint">这里是单段全频</span></h2>
+      <div class="sw">
+        <div><label>启用压缩</label><small>APK 里是三段分频，这里合并成一段试</small></div>
+        <label class="switch"><input type="checkbox" id="mbcOn"><i></i></label>
+      </div>
+      <div id="mbcBox"></div>
+    </div>
+
+    <div class="card">
+      <h2>限幅器</h2>
+      <div class="sw">
+        <div><label>启用限幅</label><small>阈值以上强压，防爆音</small></div>
+        <label class="switch"><input type="checkbox" id="limOn"><i></i></label>
+      </div>
+      <div id="limBox"></div>
+    </div>
+
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+
+/* ============================== 参数模型（与 APK params.json 同构） ============================== */
+/* 10 段固定频点，与 APK 一致：31/62/125/250/500/1k/2k/4k/8k/16k */
+const EQ_FREQS = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
+const DEFAULT_BANDS = EQ_FREQS.map((f, i) => ({
+  freq: f, gain: [6, 6, 5.5, 5, 4.5, 4, 4.5, 5, 5.5, 5][i]
+}));
+
+function defaultState(){
+  return {
+    name:"帧藏·电子",
+    engine:{enabled:true, preGainDb:0, postGainDb:0},
+    preEq:{enabled:true, q:1.0, bands:DEFAULT_BANDS.map(b=>({...b}))},
+    mbc:{enabled:true, threshold:-20, ratio:2.5, attack:5, release:60, knee:6,
+         bands:[
+           {freq:100, attack:8, release:80, ratio:2, threshold:-20, knee:6, gate:-70, expand:1.5, preGain:0, postGain:0},
+           {freq:1000, attack:5, release:60, ratio:2.5, threshold:-18, knee:6, gate:-70, expand:1.5, preGain:0, postGain:0},
+           {freq:8000, attack:3, release:40, ratio:2, threshold:-16, knee:4, gate:-70, expand:1, preGain:0, postGain:0}
+         ]},
+    limiter:{enabled:true, attack:5, release:60, ratio:10, threshold:-1, postGain:0},
+    visualizer:{mode:"spectrum", bars:48, smoothing:0.65}
+  };
+}
+
+/* 四项出厂曲线，顺序对应 EQ_FREQS；前级增益 0dB，与 APK v1.9 一致 */
+const CURVES = {
+  "帧藏·电子": [6, 6, 5.5, 5, 4.5, 4, 4.5, 5, 5.5, 5],
+  "帧藏·人声": [3.5, 4, 4.5, 5, 5.5, 5.5, 5, 4, 3, 2.5],
+  "帧藏·清脆": [4, 4.5, 4.5, 4.5, 5, 5.5, 6, 6, 5.5, 5],
+  "帧藏·弦乐": [4.5, 5, 5.5, 5, 4.5, 5, 5.5, 5, 4.5, 4]
+};
+
+function applyCurve(bands, gains){
+  bands.forEach((b, i) => { if(gains[i] != null) b.gain = gains[i]; });
+}
+
+const PRESETS = {
+  "平直（对照用）": s=>{ s.name="平直"; s.engine.preGainDb=0; s.engine.postGainDb=0;
+      s.preEq.bands.forEach(b=>b.gain=0); s.mbc.enabled=false; s.limiter.enabled=false; }
+};
+for(const name of Object.keys(CURVES)){
+  PRESETS[name] = s=>{ s.name=name; s.engine.preGainDb=0;
+      applyCurve(s.preEq.bands, CURVES[name]); s.mbc.enabled=true; s.limiter.enabled=true; };
+}
+
+let S = defaultState();
+try{
+  const saved = JSON.parse(localStorage.getItem("zc_tuner_v19") || "null");
+  if(saved && saved.preEq && Array.isArray(saved.preEq.bands) && saved.preEq.bands.length) S = saved;
+}catch(e){}
+
+/* ============================== 音频图 ============================== */
+let ac=null, preGain=null, postGain=null, comp=null, limiter=null, analyser=null;
+let wetGain=null, dryGain=null;
+let eqFilters=[];
+let playerNode=null, playerEl=null;
+
+const FREQ_DATA_MAX = 2048;
+
+function boot(){
+  if(ac){ if(ac.state === "suspended") ac.resume(); return true; }
+  const AC = window.AudioContext || window.webkitAudioContext;
+  ac = new AC({latencyHint:"interactive"});
+  buildGraph();
+  attachPlayer();
+  return true;
+}
+
+function buildGraph(){
+  preGain  = ac.createGain();
+  postGain = ac.createGain();
+  comp     = ac.createDynamicsCompressor();
+  limiter  = ac.createDynamicsCompressor();
+  analyser = ac.createAnalyser();
+  wetGain  = ac.createGain();
+  dryGain  = ac.createGain();
+
+  analyser.fftSize = FREQ_DATA_MAX;
+  analyser.smoothingTimeConstant = 0.55;
+  analyser.minDecibels = -95;
+  analyser.maxDecibels = -5;
+  analyser.connect(ac.destination);
+
+  wetGain.gain.value = 1;
+  dryGain.gain.value = 0;
+  wetGain.connect(analyser);
+  dryGain.connect(analyser);
+
+  // preGain -> [EQ] -> comp -> postGain -> limiter -> wetGain
+  rebuildEqChain();
+  comp.connect(postGain);
+  postGain.connect(limiter);
+  limiter.connect(wetGain);
+
+  pushAllParams(true);
+}
+
+function rebuildEqChain(){
+  if(!ac) return;
+  eqFilters.forEach(f=>{ try{f.disconnect();}catch(e){} });
+  eqFilters = S.preEq.bands.map(b=>{
+    const f = ac.createBiquadFilter();
+    f.type = "peaking";
+    f.frequency.value = clamp(b.freq, 20, 20000);
+    f.Q.value = S.preEq.q;
+    f.gain.value = S.preEq.enabled ? b.gain : 0;
+    return f;
+  });
+  try{ preGain.disconnect(); }catch(e){}
+  if(eqFilters.length === 0){
+    preGain.connect(comp);
+    return;
+  }
+  let prev = preGain;
+  eqFilters.forEach(f=>{ prev.connect(f); prev = f; });
+  prev.connect(comp);
+}
+
+function pushAllParams(instant){
+  saveParamsSoon();
+  if(!ac) return;
+  const t = ac.currentTime;
+  const set = (param, v)=>{
+    if(instant) param.value = v;
+    else param.setTargetAtTime(v, t, 0.012);
+  };
+
+  set(preGain.gain,  Math.pow(10, S.engine.preGainDb/20));
+  set(postGain.gain, Math.pow(10, (S.engine.postGainDb + (S.limiter.enabled?0:S.limiter.postGain))/20));
+
+  // EQ
+  S.preEq.bands.forEach((b,i)=>{
+    const f = eqFilters[i]; if(!f) return;
+    set(f.frequency, clamp(b.freq,20,20000));
+    set(f.Q, S.preEq.q);
+    set(f.gain, S.preEq.enabled ? b.gain : 0);
+  });
+
+  // 压缩（单段近似）
+  if(S.mbc.enabled){
+    set(comp.threshold, clamp(S.mbc.threshold, -100, 0));
+    set(comp.ratio,     clamp(S.mbc.ratio, 1, 20));
+    set(comp.knee,      clamp(S.mbc.knee, 0, 40));
+    set(comp.attack,    clamp(S.mbc.attack, 0, 1000)/1000);
+    set(comp.release,   clamp(S.mbc.release, 0, 1000)/1000);
+  }else{
+    set(comp.threshold, 0);
+    set(comp.ratio, 1);
+    set(comp.knee, 0);
+    set(comp.attack, 0.003);
+    set(comp.release, 0.25);
+  }
+
+  // 限幅
+  if(S.limiter.enabled){
+    set(limiter.threshold, clamp(S.limiter.threshold, -100, 0));
+    set(limiter.ratio,     clamp(S.limiter.ratio, 1, 20));
+    set(limiter.knee,      0);
+    set(limiter.attack,    clamp(S.limiter.attack, 0, 100)/1000);
+    set(limiter.release,   clamp(S.limiter.release, 1, 1000)/1000);
+  }else{
+    set(limiter.threshold, 0);
+    set(limiter.ratio, 1);
+    set(limiter.knee, 0);
+    set(limiter.attack, 0.003);
+    set(limiter.release, 0.25);
+  }
+
+  if(ac.state === "suspended") ac.resume();
+}
+
+/* ---------------------------- 播放条挂接 ---------------------------- */
+/* 帧藏主界面底部那块 <audio id="pAudio">。同一个页面树的同源子窗口能直接拿到，
+   把它接到本调音台的音频图里，播放条上的歌就实时吃 EQ / 压缩 / 限幅。 */
+function parentAudio(){
+  try{
+    const p = window.parent;
+    return (p && p !== window) ? p.document.getElementById("pAudio") : null;
+  }catch(e){ return null; }
+}
+
+/* 播放条「真的在放」的判定：光看 paused 不够 —— 没有 src 时 paused 也可能是 false */
+function playerLive(el){
+  return !!(el && !el.paused && el.readyState >= 2);
+}
+
+function trackName(){
+  try{
+    const d = window.parent.document;
+    const nm = (d.getElementById("pName") || {}).textContent || "";
+    const sb = (d.getElementById("pSub") || {}).textContent || "";
+    const a = nm.trim(), b = sb.trim();
+    return a ? (a + (b ? " · " + b : "")) : "";
+  }catch(e){ return ""; }
+}
+
+function idleText(){
+  if(!ac) return "打开上面的开关，放歌就吃调音";
+  if(!playerLive(playerEl || parentAudio())) return "播放条没在放：去点播放条上的 ▶";
+  return "音频运行中";
+}
+
+function updateSrcState(){
+  const st = $("srcState"); if(!st) return;
+  if(!ac){ st.textContent = "未启动"; return; }
+  if(!playerNode){ st.textContent = "没接上播放条"; return; }
+  const el = playerEl || parentAudio();
+  const nm = trackName();
+  st.textContent = playerLive(el)
+    ? ("播放中" + (nm ? " · " + nm : ""))
+    : ("已挂接" + (nm ? " · " + nm : "") + " · 等播放");
+}
+
+function attachPlayer(){
+  if(playerNode || !ac) return !!playerNode;
+  const el = parentAudio();
+  if(!el){ toast("没找到播放条：请在帧藏的音乐板块里打开调音"); return false; }
+  try{
+    playerNode = ac.createMediaElementSource(el);
+  }catch(e){
+    toast("播放条已被上一次的调音台占用，重开一次帧藏就好");
+    return false;
+  }
+  playerNode.connect(preGain);
+  playerNode.connect(dryGain);
+  playerEl = el;
+  window.__tunerOn = true;      // 给主界面留个可查的标记
+
+  // 播放条按播放 / 下一首 / 换歌，声音本来就一直走这条链，这里只刷新状态文字
+  el.addEventListener("play", ()=>{
+    if(ac && ac.state === "suspended") ac.resume();
+    updateSrcState();
+  });
+  el.addEventListener("pause", updateSrcState);
+  el.addEventListener("emptied", updateSrcState);
+  el.addEventListener("ended", updateSrcState);
+  updateSrcState();
+  return true;
+}
+
+/* ---------------------------- 参数落盘 ---------------------------- */
+const LS_KEY = "zc_tuner_v19";
+let saveTimer = 0;
+function saveParamsSoon(){
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(()=>{
+    try{ localStorage.setItem(LS_KEY, JSON.stringify(S)); }catch(e){}
+    storeStateSoon();
+  }, 180);
+}
+
+/* ------------------------- 落盘到本机文件（后端） -------------------------
+   localStorage 是按「协议://主机:端口」分仓的：客户端一旦换了端口
+   （上次被强杀留下孤儿进程、崩过一次），新窗口就是另一个空仓，
+   用户调好的自定义和参数看着就像被"清理"了。所以这里再存一份到
+   data_home\tuner_store.json，端口怎么变、缓存怎么清都能捞回来。 */
+const STORE_URL = "/api/tuner/store";
+let storeStateTimer = 0, storeCusTimer = 0;
+function storeSend(payload){
+  try{
+    fetch(STORE_URL, {method:"POST", headers:{"Content-Type":"application/json"},
+      body:JSON.stringify(payload), cache:"no-store", keepalive:true}).catch(()=>{});
+  }catch(e){}
+}
+function storeStateSoon(){
+  clearTimeout(storeStateTimer);
+  storeStateTimer = setTimeout(()=>storeSend({state:S}), 1200);
+}
+function storeCustomsSoon(){
+  clearTimeout(storeCusTimer);
+  storeCusTimer = setTimeout(()=>storeSend({customs}), 400);
+}
+
+/* ============================== 绘制 ============================== */
+const specCv = $("spectrum"), eqCv = $("eqcurve");
+const specCtx = specCv.getContext("2d");
+const eqCtx = eqCv.getContext("2d");
+
+let freqArr=null, barsSmooth=null, barsPeak=null;
+
+function fitCanvas(cv, ctx){
+  const dpr = window.devicePixelRatio || 1;
+  const r = cv.getBoundingClientRect();
+  const w = Math.max(1, Math.round(r.width*dpr));
+  const h = Math.max(1, Math.round(r.height*dpr));
+  if(cv.width !== w || cv.height !== h){ cv.width = w; cv.height = h; }
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  return {w:r.width, h:r.height};
+}
+
+function drawSpectrum(){
+  const {w,h} = fitCanvas(specCv, specCtx);
+  specCtx.clearRect(0,0,w,h);
+
+  // 网格
+  specCtx.strokeStyle = "rgba(255,255,255,0.06)";
+  specCtx.lineWidth = 1;
+  for(let i=1;i<=4;i++){
+    const y = h - (h*i/4);
+    specCtx.beginPath(); specCtx.moveTo(0,y); specCtx.lineTo(w,y); specCtx.stroke();
+  }
+  // 频率标注
+  specCtx.fillStyle = "rgba(139,147,157,0.55)";
+  specCtx.font = "10px -apple-system,sans-serif";
+  [100,1000,5000,10000].forEach(f=>{
+    const x = freqToX(f, w);
+    specCtx.fillText(f>=1000 ? (f/1000)+"k" : f, x+2, h-4);
+    specCtx.beginPath(); specCtx.moveTo(x,0); specCtx.lineTo(x,h);
+    specCtx.strokeStyle="rgba(255,255,255,0.04)"; specCtx.stroke();
+  });
+
+  if(!analyser || !liveNow()){
+    specCtx.fillStyle="rgba(139,147,157,0.9)";
+    specCtx.font="13px -apple-system,sans-serif";
+    specCtx.textAlign="center";
+    specCtx.fillText(idleText(), w/2, h/2);
+    specCtx.textAlign="left";
+    return;
+  }
+
+  const bars = S.visualizer.bars;
+  if(!barsSmooth || barsSmooth.length !== bars){
+    barsSmooth = new Float32Array(bars);
+    barsPeak = new Float32Array(bars);
+  }
+  if(!freqArr || freqArr.length !== analyser.frequencyBinCount){
+    freqArr = new Uint8Array(analyser.frequencyBinCount);
+  }
+  analyser.getByteFrequencyData(freqArr);
+
+  const nyq = ac.sampleRate/2, n = freqArr.length;
+  const fLow=40, fHigh=20000, ratio = fHigh/fLow;
+  const sm = S.visualizer.smoothing;
+
+  for(let i=0;i<bars;i++){
+    const f0 = fLow*Math.pow(ratio, i/bars);
+    const f1 = fLow*Math.pow(ratio, (i+1)/bars);
+    let b0 = Math.floor(f0/nyq*n), b1 = Math.ceil(f1/nyq*n);
+    if(b1<=b0) b1=b0+1;
+    if(b0<1) b0=1;
+    if(b1>n) b1=n;
+    let sum=0,c=0;
+    for(let b=b0;b<b1;b++){ sum += freqArr[b]; c++; }
+    const v = c ? (sum/c)/255 : 0;
+    barsSmooth[i] = barsSmooth[i]*sm + v*(1-sm);
+    barsPeak[i] = Math.max(barsSmooth[i], barsPeak[i]-0.016);
+  }
+
+  {
+    const gap = Math.max(1, (w/bars)*0.22);
+    const bw = (w - gap*(bars-1))/bars;
+    const grad = specCtx.createLinearGradient(0,h,0,0);
+    grad.addColorStop(0,"#5c4318"); grad.addColorStop(0.55,"#d8a557"); grad.addColorStop(1,"#f6e6bd");
+    specCtx.fillStyle = grad;
+    for(let i=0;i<bars;i++){
+      const bh = Math.max(2, (h-22)*barsSmooth[i]);
+      const x = i*(bw+gap);
+      roundRect(specCtx, x, h-18-bh, bw, bh, Math.min(bw*0.35,4));
+      specCtx.fill();
+    }
+    specCtx.fillStyle = "#f6e6bd";
+    for(let i=0;i<bars;i++){
+      const py = h-18-(h-22)*barsPeak[i];
+      if(py < h-20) specCtx.fillRect(i*(bw+gap), py, bw, 2);
+    }
+  }
+}
+
+function drawEqCurve(){
+  const {w,h} = fitCanvas(eqCv, eqCtx);
+  eqCtx.clearRect(0,0,w,h);
+  const dbRange = 18;
+  const mid = h/2;
+  const yOf = db => mid - (db/dbRange)*(h/2-10);
+
+  // 网格
+  eqCtx.strokeStyle = "rgba(255,255,255,0.06)";
+  eqCtx.fillStyle = "rgba(139,147,157,0.55)";
+  eqCtx.font = "10px -apple-system,sans-serif";
+  [-12,-6,0,6,12].forEach(db=>{
+    const y = yOf(db);
+    eqCtx.beginPath(); eqCtx.moveTo(0,y); eqCtx.lineTo(w,y);
+    eqCtx.strokeStyle = db===0 ? "rgba(255,255,255,0.14)" : "rgba(255,255,255,0.05)";
+    eqCtx.stroke();
+    eqCtx.fillText((db>0?"+":"")+db, 4, y-3);
+  });
+
+  const bands = S.preEq.bands;
+  if(bands.length === 0){
+    eqCtx.fillStyle="rgba(90,110,122,0.85)";
+    eqCtx.font="12px -apple-system,sans-serif";
+    eqCtx.fillText("EQ 已关闭或没有频段", 12, mid+30);
+    return;
+  }
+
+  const N = 240;
+  const freqs = new Float32Array(N);
+  for(let i=0;i<N;i++){
+    freqs[i] = 20*Math.pow(1000, i/(N-1));  // 20Hz → 20kHz
+  }
+
+  // 有音频图时用 BiquadFilter 实测；未启动音频时用钟形数学模型先画出，拖滑块即时可见
+  let curve = new Float32Array(N);
+  if(ac && eqFilters.length){
+    const mags = new Float32Array(N), phases = new Float32Array(N);
+    const total = new Float32Array(N).fill(1);
+    eqFilters.forEach(f=>{
+      f.getFrequencyResponse(freqs, mags, phases);
+      for(let i=0;i<N;i++) total[i] *= mags[i];
+    });
+    for(let i=0;i<N;i++) curve[i] = 20*Math.log10(Math.max(total[i], 1e-6));
+  } else {
+    const q = S.preEq.q || 1.0;
+    const sig = 0.35 / q;
+    for(let i=0;i<N;i++){
+      if(!S.preEq.enabled){ curve[i]=0; continue; }
+      let g=0;
+      bands.forEach(b=>{
+        const dd = Math.abs(Math.log2(freqs[i]/b.freq));
+        g += b.gain*Math.exp(-(dd*dd)/(2*sig*sig));
+      });
+      curve[i]=g;
+    }
+  }
+
+  const grad = eqCtx.createLinearGradient(0,0,w,0);
+  grad.addColorStop(0,"#d8a557"); grad.addColorStop(1,"#f6e6bd");
+  eqCtx.strokeStyle = grad;
+  eqCtx.lineWidth = 2;
+  eqCtx.beginPath();
+  for(let i=0;i<N;i++){
+    const db = curve[i];
+    const x = i/(N-1)*w;
+    const y = yOf(Math.max(-dbRange, Math.min(dbRange, db)));
+    i ? eqCtx.lineTo(x,y) : eqCtx.moveTo(x,y);
+  }
+  eqCtx.stroke();
+
+  // 频段标记
+  eqCtx.fillStyle = "rgba(216,165,87,0.85)";
+  S.preEq.bands.forEach(b=>{
+    const x = freqToX(b.freq, w);
+    const db = S.preEq.enabled ? b.gain : 0;
+    const y = yOf(Math.max(-dbRange, Math.min(dbRange, db)));
+    eqCtx.beginPath(); eqCtx.arc(x,y,3,0,Math.PI*2); eqCtx.fill();
+  });
+}
+
+function freqToX(f, w){
+  return Math.log(f/20)/Math.log(1000)*w;
+}
+
+function roundRect(ctx,x,y,w,h,r){
+  r = Math.min(r, w/2, h/2);
+  ctx.beginPath();
+  ctx.moveTo(x+r,y);
+  ctx.arcTo(x+w,y,x+w,y+h,r);
+  ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r);
+  ctx.arcTo(x,y,x+w,y,r);
+  ctx.closePath();
+}
+
+let tickCount = 0;
+function loop(){
+  if((++tickCount % 20) === 0) updateSrcState();
+  drawSpectrum();
+  drawEqCurve();
+  requestAnimationFrame(loop);
+}
+
+/* ============================== UI 构建 ============================== */
+function $(id){ return document.getElementById(id); }
+function clamp(v,a,b){ return v<a?a:(v>b?b:v); }
+function toast(msg){
+  const t = $("toast");
+  t.textContent = msg; t.classList.add("show");
+  clearTimeout(t._t); t._t = setTimeout(()=>t.classList.remove("show"), 1900);
+}
+
+function addSlider(parent, opt){
+  const wrap = document.createElement("div");
+  wrap.className = "slider";
+  wrap.innerHTML = `<div class="top"><span>${opt.label}</span><b></b></div>`;
+  const inp = document.createElement("input");
+  inp.type = "range";
+  inp.min = opt.min; inp.max = opt.max; inp.step = opt.step; inp.value = opt.value;
+  const out = wrap.querySelector("b");
+  const render = v => out.textContent = fmtNum(v) + (opt.unit||"");
+  render(opt.value);
+  inp.addEventListener("input", ()=>{
+    const v = parseFloat(inp.value);
+    render(v);
+    opt.onInput(v);
+  });
+  wrap.appendChild(inp);
+  parent.appendChild(wrap);
+  return { set(v){ inp.value = v; render(v); }, input: inp };
+}
+
+function fmtNum(v){
+  if(Math.abs(v - Math.round(v)) < 0.02) return String(Math.round(v));
+  if(Math.abs(v*10 - Math.round(v*10)) < 0.02) return v.toFixed(1);
+  return v.toFixed(2);
+}
+
+function buildGainUI(){
+  const box = $("gainBox"); box.innerHTML = "";
+  addSlider(box, {label:"前级增益", min:-20, max:24, step:0.5, value:S.engine.preGainDb, unit:" dB",
+    onInput:v=>{ S.engine.preGainDb=v; pushAllParams(); }});
+  addSlider(box, {label:"后级补偿", min:-20, max:12, step:0.5, value:S.engine.postGainDb, unit:" dB",
+    onInput:v=>{ S.engine.postGainDb=v; pushAllParams(); }});
+}
+
+function buildEqUI(){
+  $("eqOn").checked = S.preEq.enabled;
+  $("eqCount").textContent = S.preEq.bands.length + " 段";
+
+  const qBox = $("qBox"); qBox.innerHTML = "";
+  addSlider(qBox, {label:"Q 值（影响每段宽窄）", min:0.3, max:6, step:0.1, value:S.preEq.q, unit:"",
+    onInput:v=>{ S.preEq.q=v; pushAllParams(); }});
+
+  const box = $("eqBox"); box.innerHTML = "";
+  S.preEq.bands.sort((a,b)=>a.freq-b.freq);
+  S.preEq.bands.forEach((b, idx)=>{
+    const row = document.createElement("div");
+    row.className = "eqrow";
+    const name = document.createElement("span");
+    name.textContent = b.freq>=1000 ? (b.freq/1000)+"k" : b.freq+"";
+    const inp = document.createElement("input");
+    inp.type="range"; inp.min=-15; inp.max=15; inp.step=0.5; inp.value=b.gain;
+    const out = document.createElement("b");
+    out.textContent = (b.gain>0?"+":"") + fmtNum(b.gain);
+    inp.addEventListener("input", ()=>{
+      b.gain = parseFloat(inp.value);
+      out.textContent = (b.gain>0?"+":"") + fmtNum(b.gain);
+      pushAllParams();
+    });
+    const del = document.createElement("span");
+    del.className="del"; del.textContent="×"; del.title="删除这一段";
+    del.onclick = ()=>{
+      if(S.preEq.bands.length<=1){ toast("至少留一段"); return; }
+      S.preEq.bands.splice(idx,1);
+      rebuildEqChain(); pushAllParams(); buildEqUI();
+    };
+    row.appendChild(name); row.appendChild(inp); row.appendChild(out);
+    row.appendChild(del);
+    box.appendChild(row);
+  });
+}
+
+function buildMbcUI(){
+  $("mbcOn").checked = S.mbc.enabled;
+  const box = $("mbcBox"); box.innerHTML = "";
+  addSlider(box, {label:"压缩阈值", min:-60, max:0, step:1, value:S.mbc.threshold, unit:" dB",
+    onInput:v=>{ S.mbc.threshold=v; syncMbcBands(); pushAllParams(); }});
+  addSlider(box, {label:"压缩比率", min:1, max:12, step:0.1, value:S.mbc.ratio, unit:":1",
+    onInput:v=>{ S.mbc.ratio=v; syncMbcBands(); pushAllParams(); }});
+  addSlider(box, {label:"起控 attack", min:0, max:100, step:1, value:S.mbc.attack, unit:" ms",
+    onInput:v=>{ S.mbc.attack=v; syncMbcBands(); pushAllParams(); }});
+  addSlider(box, {label:"释放 release", min:10, max:500, step:5, value:S.mbc.release, unit:" ms",
+    onInput:v=>{ S.mbc.release=v; syncMbcBands(); pushAllParams(); }});
+  addSlider(box, {label:"拐点 knee", min:0, max:24, step:1, value:S.mbc.knee, unit:" dB",
+    onInput:v=>{ S.mbc.knee=v; syncMbcBands(); pushAllParams(); }});
+}
+
+function syncMbcBands(){
+  // 让三段保持一致，导出给 APK 时也一致（想分别调就去改导出的 JSON）
+  S.mbc.bands.forEach(b=>{
+    b.threshold = S.mbc.threshold;
+    b.ratio = S.mbc.ratio;
+    b.attack = S.mbc.attack;
+    b.release = S.mbc.release;
+    b.knee = S.mbc.knee;
+  });
+}
+
+function buildLimUI(){
+  $("limOn").checked = S.limiter.enabled;
+  const box = $("limBox"); box.innerHTML = "";
+  addSlider(box, {label:"限幅阈值", min:-20, max:0, step:0.5, value:S.limiter.threshold, unit:" dB",
+    onInput:v=>{ S.limiter.threshold=v; pushAllParams(); }});
+  addSlider(box, {label:"限幅比率", min:2, max:20, step:1, value:S.limiter.ratio, unit:":1",
+    onInput:v=>{ S.limiter.ratio=v; pushAllParams(); }});
+  addSlider(box, {label:"起控", min:0, max:20, step:0.5, value:S.limiter.attack, unit:" ms",
+    onInput:v=>{ S.limiter.attack=v; pushAllParams(); }});
+  addSlider(box, {label:"释放", min:10, max:300, step:5, value:S.limiter.release, unit:" ms",
+    onInput:v=>{ S.limiter.release=v; pushAllParams(); }});
+  addSlider(box, {label:"限幅后级", min:-12, max:12, step:0.5, value:S.limiter.postGain, unit:" dB",
+    onInput:v=>{ S.limiter.postGain=v; pushAllParams(); }});
+}
+
+function buildUI(){
+  buildGainUI(); buildEqUI(); buildMbcUI(); buildLimUI();
+}
+
+/* ============================== 交互绑定 ============================== */
+function liveNow(){ return !!(playerNode && playerLive(playerEl || parentAudio())); }
+
+function applyMaster(on){
+  $("masterWrap").classList.toggle("on", on);
+  $("masterTxt").textContent = on ? "调音已开" : "调音已关";
+  document.documentElement.dataset.tune = on ? "on" : "off";   // 主界面可读的开关状态
+  if(!ac) return;
+  const t0 = ac.currentTime;
+  wetGain.gain.setTargetAtTime(on ? 1 : 0, t0, 0.02);
+  dryGain.gain.setTargetAtTime(on ? 0 : 1, t0, 0.02);
+  if(ac.state === "suspended") ac.resume();
+  saveParamsSoon();
+  updateSrcState();
+}
+
+$("masterSw").onchange = e=>{
+  if(e.target.checked && !ac) boot();     // 打开＝用户手势，正好拿来启动音频上下文
+  applyMaster(e.target.checked);
+  toast(e.target.checked ? "调音已开：歌走 EQ / 压缩 / 限幅" : "调音已关：听到的是原始音源");
+};
+
+$("masterWrap").onclick = e=>{
+  if(e.target.tagName === "INPUT") return;   // 点文字也算点开关
+  $("masterSw").checked = !$("masterSw").checked;
+  $("masterSw").onchange({target:$("masterSw")});
+};
+
+function setMasterIdle(){
+  if(ac) return;
+  $("masterSw").checked = false;
+  $("masterWrap").classList.remove("on");
+  $("masterTxt").textContent = "点开关启动调音";
+}
+
+$("eqOn").onchange = e => { S.preEq.enabled = e.target.checked; pushAllParams(); buildEqUI(); };
+$("mbcOn").onchange = e => { S.mbc.enabled = e.target.checked; pushAllParams(); };
+$("limOn").onchange = e => { S.limiter.enabled = e.target.checked; pushAllParams(); };
+
+// 这三个开关以前是「画的」：外壳是 <div>，真正的 checkbox 被压成 0×0，点哪儿都传不到它，
+// 所以只能显示「开」、怎么也关不掉。现在外壳是 label（原生切换），整行也接管点击。
+document.querySelectorAll(".sw").forEach(row => {
+  row.addEventListener("click", e => {
+    if (e.target.closest(".switch")) return;       // 开关本体交给 label 原生处理，别重复切
+    const inp = row.querySelector('input[type="checkbox"]');
+    if (!inp) return;
+    inp.checked = !inp.checked;
+    if (typeof inp.onchange === "function") inp.onchange({ target: inp });
+  });
+});
+
+$("btnAddBand").onclick = ()=>{
+  const n = S.preEq.bands.length;
+  const last = S.preEq.bands[n-1];
+  const baseFreq = last ? last.freq : 1000;
+  const freq = Math.min(20000, Math.round(baseFreq * 1.5));
+  S.preEq.bands.push({freq: freq, gain: 0});
+  rebuildEqChain(); pushAllParams(); buildEqUI();
+  toast("已加一段 " + (freq>=1000 ? (freq/1000)+"k" : freq+"Hz"));
+};
+
+$("btnFlat").onclick = ()=>{
+  S.preEq.bands.forEach(b=>b.gain=0);
+  pushAllParams(); buildEqUI(); toast("EQ 已归零");
+};
+
+/* ---------- 预设 + 自定义 ---------- */
+/* 自己调好的一套可以存成命名槽，存在本机 localStorage，重开客户端还在 */
+const CUS_KEY = "zc_tuner_customs_v19";
+let customs = [];
+try{
+  const a = JSON.parse(localStorage.getItem(CUS_KEY) || "[]");
+  if(Array.isArray(a)) customs = a.filter(c=>c && typeof c.name === "string" && c.state);
+}catch(e){}
+
+const sel = $("presetSel");
+
+function updateDelBtn(){
+  $("btnDelCus").hidden = !(sel.value && sel.value.indexOf("cus:") === 0);
+}
+
+function renderPresetOptions(pickCus){
+  let html = `<optgroup label="出厂预设">` +
+    Object.keys(PRESETS).map(k=>`<option value="std:${k}">${k}</option>`).join("") + `</optgroup>`;
+  if(customs.length){
+    html += `<optgroup label="我的自定义">` +
+      customs.map((c,i)=>`<option value="cus:${i}">${c.name}</option>`).join("") + `</optgroup>`;
+  }
+  sel.innerHTML = html;
+  if(pickCus != null && pickCus >= 0) sel.value = "cus:" + pickCus;
+  updateDelBtn();
+}
+
+sel.onchange = ()=>{
+  const v = sel.value || "";
+  if(v.indexOf("cus:") === 0){
+    const c = customs[+v.slice(4)];
+    if(!c) return;
+    S = JSON.parse(JSON.stringify(c.state));
+    if(ac) rebuildEqChain();
+    pushAllParams(); buildUI();
+    toast("已载入自定义：" + c.name);
+    updateDelBtn();
+    return;
+  }
+  const fn = PRESETS[v.slice(4)];
+  if(!fn) return;
+  fn(S);
+  if(ac) rebuildEqChain();
+  pushAllParams(); buildUI();
+  toast("已切换预设：" + S.name);
+  updateDelBtn();
+};
+
+function openCusBar(){
+  $("cusBar").hidden = false;
+  $("cusName").value = (S.name && !PRESETS[S.name]) ? S.name : "";
+  $("cusName").focus();
+}
+
+function saveCustom(){
+  const nm = ($("cusName").value || "").trim();
+  if(!nm){ toast("先给它起个名字"); $("cusName").focus(); return; }
+  const state = JSON.parse(JSON.stringify(S));
+  state.name = nm;
+  const i = customs.findIndex(c=>c.name === nm);
+  if(i >= 0) customs[i] = {name:nm, state}; else customs.push({name:nm, state});
+  try{ localStorage.setItem(CUS_KEY, JSON.stringify(customs)); }
+  catch(e){ toast("本地空间不够，存不下"); return; }
+  storeSend({customs});
+  S.name = nm;
+  renderPresetOptions(customs.findIndex(c=>c.name === nm));
+  $("cusBar").hidden = true;
+  toast("已存为自定义：" + nm);
+}
+
+$("btnSaveCus").onclick = openCusBar;
+$("btnCusOk").onclick = saveCustom;
+$("btnCusCancel").onclick = ()=>{ $("cusBar").hidden = true; };
+$("cusName").onkeydown = e=>{
+  if(e.key === "Enter"){ e.preventDefault(); saveCustom(); }
+  if(e.key === "Escape"){ e.stopPropagation(); $("cusBar").hidden = true; }
+};
+$("btnDelCus").onclick = ()=>{
+  const v = sel.value || ""; if(v.indexOf("cus:") !== 0) return;
+  const c = customs[+v.slice(4)]; if(!c) return;
+  customs.splice(+v.slice(4), 1);
+  try{ localStorage.setItem(CUS_KEY, JSON.stringify(customs)); }catch(e){}
+  storeSend({customs});
+  renderPresetOptions();
+  toast("已删除自定义：" + c.name);
+};
+
+
+/* ============================== 启动 ============================== */
+buildUI();
+renderPresetOptions();
+{
+  const ci = customs.findIndex(c=>c.name === S.name);
+  if(ci >= 0) sel.value = "cus:" + ci;
+  else if(Object.keys(PRESETS).includes(S.name)) sel.value = "std:" + S.name;
+  else sel.value = "std:帧藏·电子";
+}
+updateDelBtn();
+setMasterIdle();
+requestAnimationFrame(loop);
+
+/* 开机先跟文件对一次账：换过端口/清过缓存的那份空仓，用文件里的补回来；
+   本地比文件多的，顺手补进文件。 */
+(async function storeHydrate(){
+  let d = null;
+  try{
+    const r = await fetch(STORE_URL, {cache:"no-store"});
+    if(!r.ok) return;
+    d = await r.json();
+  }catch(e){ return; }
+  if(!d || typeof d !== "object") return;
+
+  let changed = false;
+  if(Array.isArray(d.customs) && d.customs.length){
+    for(const c of d.customs){
+      if(!c || typeof c.name !== "string" || !c.state) continue;
+      if(!customs.some(x=>x.name === c.name)){ customs.push(c); changed = true; }
+    }
+    if(changed){
+      try{ localStorage.setItem(CUS_KEY, JSON.stringify(customs)); }catch(e){}
+      renderPresetOptions();
+      const ci = customs.findIndex(c=>c.name === S.name);
+      if(ci >= 0) sel.value = "cus:" + ci;
+      toast("已从本机记录恢复自定义槽：" + customs.length + " 个");
+    }else if(d.customs.length !== customs.length){
+      storeCustomsSoon();
+    }
+  }
+  // 本地根本没存过参数（空仓）+ 文件里有 → 用文件的
+  if(!localStorage.getItem(LS_KEY) && d.state && d.state.preEq
+     && Array.isArray(d.state.preEq.bands) && d.state.preEq.bands.length){
+    S = d.state;
+    try{ localStorage.setItem(LS_KEY, JSON.stringify(S)); }catch(e){}
+    if(ac) rebuildEqChain();
+    pushAllParams(); buildUI();
+    renderPresetOptions();
+    const ci = customs.findIndex(c=>c.name === S.name);
+    if(ci >= 0) sel.value = "cus:" + ci;
+    else if(Object.keys(PRESETS).includes(S.name)) sel.value = "std:" + S.name;
+    updateDelBtn();
+  }
+  storeStateSoon();     // 让文件始终有一份最新的当前参数
+})();
+</script>
+</body>
+</html>

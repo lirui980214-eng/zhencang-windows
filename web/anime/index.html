@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>动漫</title>
+<link rel="stylesheet" href="/static/anime/style.css?v=202612022245">
+</head>
+<body>
+<div id="app">
+
+  <header class="topbar">
+    <button class="brand" id="btnHome" title="回到首页">
+      <span class="dot"></span><span>动漫</span>
+    </button>
+    <div class="search">
+      <input id="q" type="search" placeholder="搜番剧、剧场版、演员" autocomplete="off">
+      <button id="btnSearch" title="搜索">搜</button>
+    </div>
+    <span class="hint" id="netHint"></span>
+  </header>
+
+  <div class="body">
+    <nav class="side" id="sideNav"></nav>
+
+    <main class="scroll" id="scrollArea">
+
+      <section id="viewHome">
+        <section class="block" id="hisBlock" hidden>
+          <h2>继续看<span class="sub">最近打开过的</span>
+            <button class="linkBtn" id="btnClearHis">清空</button>
+          </h2>
+          <div class="hisRow" id="hisRow"></div>
+        </section>
+
+        <section class="block">
+          <h2>热门推荐<span class="sub">按播放量</span></h2>
+          <div class="grid" id="gridHot"></div>
+        </section>
+
+        <section class="block">
+          <h2>新入库<span class="sub">按入库时间</span></h2>
+          <div class="grid" id="gridFresh"></div>
+        </section>
+      </section>
+
+      <section id="viewList" hidden>
+        <div class="listHead">
+          <h2 id="listTitle">全部</h2>
+          <div class="filters" id="filters"></div>
+        </div>
+        <div class="grid" id="gridList"></div>
+        <div class="moreWrap"><button class="ghost" id="btnMore">加载更多</button></div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- 播放 -->
+  <div class="layer player" id="playerLayer" hidden>
+    <div class="playerBox">
+
+      <div class="playerTop">
+        <button class="backBtn" id="playerBack">← 返回</button>
+        <span id="playerTitle"></span>
+      </div>
+
+      <div class="videoWrap" id="videoWrap">
+        <video id="video" playsinline></video>
+        <div class="videoTip" id="videoTip"></div>
+
+        <div class="ctrl" id="ctrl">
+          <div class="ctrlBar">
+            <input type="range" id="progress" min="0" max="1000" step="1" value="0">
+          </div>
+          <div class="ctrlRow">
+            <button class="cBtn" id="btnPlay" title="播放/暂停">▶</button>
+            <button class="cBtn" id="btnNext" title="下一集">⏭</button>
+            <span class="cTime" id="timeNow">00:00</span>
+            <span class="cTime sep">/</span>
+            <span class="cTime" id="timeAll">00:00</span>
+            <span class="cGrow"></span>
+
+            <div class="cPop">
+              <button class="cBtn txt" id="btnQ">清晰度</button>
+              <div class="popMenu rMenu" id="qMenu" hidden></div>
+            </div>
+
+            <div class="cPop">
+              <button class="cBtn txt" id="btnRate">倍速</button>
+              <div class="popMenu rMenu" id="rateMenu" hidden></div>
+            </div>
+
+            <div class="cPop">
+              <button class="cBtn" id="btnGear" title="设置">⚙</button>
+              <div class="popMenu setMenu" id="setMenu" hidden>
+                <div class="setTitle">设置</div>
+
+                <div class="setSwitch">
+                  <span>自动跳过片头</span>
+                  <button class="sw" id="swSkip" data-on="0"></button>
+                </div>
+
+                <div class="setLabel">片头时长</div>
+                <div class="setSkipRow">
+                  <button class="sqBtn" id="skipMinus">−</button>
+                  <div class="skipNum"><b id="skipSec">90</b><span>秒</span></div>
+                  <button class="sqBtn" id="skipPlus">+</button>
+                  <button class="sqBtn wide" id="skipNow">立即跳过</button>
+                </div>
+                <div class="setChips">
+                  <button class="chip2" data-sec="60">60s</button>
+                  <button class="chip2" data-sec="90">90s</button>
+                  <button class="chip2" data-sec="120">120s</button>
+                </div>
+
+                <div class="setLabel">播放设置</div>
+                <div class="setChips">
+                  <button class="chip2" id="fitContain">适应</button>
+                  <button class="chip2" id="fitCover">铺满</button>
+                </div>
+                <div class="setChips">
+                  <button class="chip2" id="optAuto">自动连播</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="cPop">
+              <button class="cBtn" id="btnMute" title="音量">🔊</button>
+              <div class="volPanel" id="volPanel" hidden>
+                <span class="volNum" id="volNum">100</span>
+                <div class="volTrack" id="volTrack">
+                  <div class="volFill" id="volFill"></div>
+                  <div class="volDot" id="volDot"></div>
+                </div>
+                <span class="volIco" id="volIco">🔊</span>
+              </div>
+            </div>
+
+            <button class="cBtn" id="btnFull" title="全屏">⛶</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="piBox">
+        <div class="piHead">
+          <h2 id="piName"></h2>
+          <span class="piScore" id="piScore" hidden></span>
+          <span class="piUpdate" id="piUpdate"></span>
+          <button class="piMore" id="piDescBtn">简介 ›</button>
+          <button class="favBtn" id="piFav">☆ 收藏</button>
+        </div>
+        <div class="piSub" id="piSub"></div>
+        <div class="piDesc" id="piDesc" hidden></div>
+      </div>
+
+      <div class="piEp">
+        <div class="epHead">
+          <h3>选集</h3>
+          <button class="piMore" id="epOrder">⇅ 倒序</button>
+        </div>
+        <div class="epGrid" id="epGrid"></div>
+      </div>
+
+    </div>
+  </div>
+
+</div>
+<script src="/static/anime/hls.min.js?v=2"></script>
+<script src="/static/anime/app.js?v=202612022245"></script>
+</body>
+</html>
+
+
+

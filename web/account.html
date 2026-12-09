@@ -1,0 +1,364 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>用户中心 · 帧藏</title>
+<style>
+  :root{--bg:#0e1013;--panel:#15181c;--panel2:#1b1f24;--line:#262b31;--text:#e7eaee;--muted:#8b939d;
+    --accent:#d8a557;--danger:#c4574f;--ok:#69b478;--warn:#d8a557}
+  *{box-sizing:border-box}
+  body{margin:0;padding:28px 20px 60px;min-height:100vh;color:var(--text);
+    background:radial-gradient(120% 70% at 50% 0%,#18222e 0%,#0e1013 55%);
+    font-family:system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;font-size:13.5px}
+  .shell{width:min(1060px,97vw);margin:0 auto;display:grid;grid-template-columns:280px 1fr;gap:18px;align-items:start}
+  @media(max-width:860px){.shell{grid-template-columns:1fr}}
+
+  /* 左侧身份卡 */
+  .side{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px 20px;
+    position:sticky;top:28px}
+  .avaWrap{position:relative;width:58px;height:58px;margin-bottom:12px;cursor:pointer;border-radius:14px}
+  .ava{position:absolute;inset:0;border-radius:14px;display:flex;align-items:center;justify-content:center;
+    font-size:22px;font-weight:700;color:#1a1509;background:linear-gradient(160deg,#e7bd77,#c8933f);
+    overflow:hidden}
+  .ava img{width:100%;height:100%;object-fit:cover;display:block}
+  .avaTip{position:absolute;inset:0;border-radius:14px;background:rgba(10,12,15,.74);
+    display:flex;align-items:center;justify-content:center;font-size:11px;color:#e7eaee;
+    opacity:0;transition:opacity .15s;pointer-events:none}
+  .avaWrap:hover .avaTip{opacity:1}
+  .nick{font-size:17px;font-weight:650;line-height:1.3;word-break:break-all}
+  .acct{font-size:12px;color:var(--muted);margin-top:3px;font-variant-numeric:tabular-nums}
+  .badges{display:flex;gap:6px;margin:11px 0 14px;flex-wrap:wrap}
+  .tag{padding:3px 8px;border-radius:6px;font-size:11.5px;border:1px solid var(--line);color:var(--muted)}
+  .tag.on{background:rgba(105,180,120,.14);color:#a8dcb3;border-color:rgba(105,180,120,.36)}
+  .tag.warn{background:rgba(216,165,87,.14);color:#e7c182;border-color:rgba(216,165,87,.36)}
+  .tag.bad{background:rgba(196,87,79,.14);color:#eda9a3;border-color:rgba(196,87,79,.36)}
+  .tag.gold{background:rgba(216,165,87,.16);color:#ecc689;border-color:rgba(216,165,87,.4)}
+  .mini{border-top:1px solid var(--line);padding-top:12px;display:grid;gap:9px}
+  .mini div{display:flex;justify-content:space-between;font-size:12.5px}
+  .mini span{color:var(--muted)}
+  .mini b{font-variant-numeric:tabular-nums}
+  .sideActs{display:grid;gap:8px;margin-top:16px}
+
+  .btn{padding:10px 16px;border:none;border-radius:9px;cursor:pointer;white-space:nowrap;
+    background:linear-gradient(180deg,#e2b268,#cd9642);color:#17130b;font-size:13px;font-weight:650;
+    text-align:center;text-decoration:none;display:block}
+  .btn:hover{filter:brightness(1.05)}
+  .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--text);font-weight:500}
+  .btn.sm{padding:8px 14px;font-size:12.5px;display:inline-block}
+  .btn.danger{background:transparent;border:1px solid rgba(196,87,79,.5);color:#e89f98}
+
+  /* 右侧 */
+  .main{display:grid;gap:16px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+  .panel h2{font-size:13px;margin:0 0 14px;font-weight:650;color:#cfd6df;letter-spacing:.3px}
+  .usageRow{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:4px}
+  .usageRow b{font-size:20px;font-variant-numeric:tabular-nums}
+  .usageRow span{font-size:12.5px;color:var(--muted)}
+  .bar{height:8px;border-radius:999px;background:#101418;border:1px solid var(--line);overflow:hidden}
+  .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#c8933f,#e8c07c);transition:width .3s}
+  .bar.hot i{background:linear-gradient(90deg,#a8453d,#e08c85)}
+  .hint{font-size:12px;color:#6b7481;margin-top:9px;line-height:1.6}
+
+  .kinds{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
+  @media(max-width:720px){.kinds{grid-template-columns:repeat(3,1fr)}}
+  .kbox{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px 12px 11px}
+  .kbox .kk{font-size:11.5px;color:var(--muted)}
+  .kbox .kn{font-size:19px;font-weight:650;margin-top:5px;font-variant-numeric:tabular-nums}
+
+  .empty{color:#616a75;font-size:12.5px}
+
+  .fieldRow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .inp{padding:10px 12px;background:#101418;border:1px solid var(--line);border-radius:8px;
+    color:var(--text);font-size:13.5px;outline:none;flex:1;min-width:140px}
+  .inp:focus{border-color:var(--accent)}
+  .inp.up{text-transform:uppercase}
+  .msg{font-size:12.5px;line-height:1.6;border-radius:8px;padding:9px 11px;margin-top:9px;display:none}
+  .msg.err{display:block;background:rgba(196,87,79,.12);border:1px solid rgba(196,87,79,.4);color:#f0a9a3}
+  .msg.ok{display:block;background:rgba(105,180,120,.12);border:1px solid rgba(105,180,120,.4);color:#a8dcb3}
+  .sub2{font-size:11.5px;color:#6b7481;margin-top:8px}
+  .invTop{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .invTop > div{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:11px 12px}
+  .invK{font-size:11.5px;color:var(--muted)}
+  .invN{font-size:19px;font-weight:650;margin-top:5px;font-variant-numeric:tabular-nums}
+
+  /* 意见反馈：左边二维码，右边说明 */
+  .fbWrap{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+  .fbQr{flex:none;display:block;width:168px;height:168px;border-radius:12px;overflow:hidden;
+    background:#fff;padding:8px;border:1px solid var(--line);cursor:default}
+  .fbQr img{width:100%;height:100%;object-fit:contain;display:block}
+  .fbText{flex:1;min-width:200px}
+  .fbTitle{font-size:13.5px;color:#cfd6df;margin-bottom:8px}
+  .fbList{margin:0;padding-left:18px;color:var(--muted);font-size:12.5px;line-height:2}
+  @media(max-width:520px){.fbWrap{gap:12px}.fbQr{width:140px;height:140px}}
+  /* hidden 属性必须真的不显示：.btn / .modal 这类写了 display 的会把 [hidden] 顶掉 */
+  [hidden]{display:none !important}
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside class="side">
+    <div class="avaWrap" id="avaWrap" title="点一下换头像（png / jpg / webp，4 MB 以内）">
+      <div class="ava" id="ava">·</div>
+      <div class="avaTip">换头像</div>
+    </div>
+    <input type="file" id="avaFile" accept="image/png,image/jpeg,image/webp" hidden>
+    <div class="nick" id="dsp">—</div>
+    <div class="acct" id="acct">—</div>
+    <div class="badges">
+      <span class="tag gold" id="planTag">内测</span>
+      <span class="tag" id="statTag">正常</span>
+    </div>
+    <div class="mini">
+      <div><span>到期时间</span><b id="exp">—</b></div>
+      <div><span>剩余天数</span><b id="days">—</b></div>
+      <div><span>账号中心</span><b id="cloud">—</b></div>
+      <div><span>入库条目</span><b id="items">—</b></div>
+      <div><span>注册时间</span><b id="created">—</b></div>
+    </div>
+    <div class="sideActs">
+      <a class="btn" href="/">进资产库</a>
+      <a class="btn ghost" id="adminLink" href="/admin" hidden>管理后台</a>
+      <button class="btn danger" id="btnOut">退出登录</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <section class="panel">
+      <h2>库里有什么</h2>
+      <div class="kinds" id="kinds"></div>
+    </section>
+
+    <section class="panel">
+      <h2>我的邀请</h2>
+      <div class="invTop">
+        <div><div class="invK">已邀成功</div><div class="invN" id="invN">—</div></div>
+        <div><div class="invK">累计奖励</div><div class="invN" id="invD">—</div></div>
+        <div><div class="invK">待激活</div><div class="invN" id="invP">—</div></div>
+      </div>
+      <div class="fieldRow" style="margin-top:12px">
+        <input class="inp" id="refLink" readonly placeholder="读取中…">
+        <button class="btn sm" id="btnRefCopy">复制邀请链接</button>
+      </div>
+      <div class="sub2">注册即送 30 天。别人用你的链接注册，<b>并在自己电脑上登录用起来</b>后，你多得 15 天，不限人数、可以一直叠加。同一台电脑或同一网络只算一次。</div>
+      <div class="msg" id="msgRef"></div>
+    </section>
+
+    <section class="panel" id="fbPanel">
+      <h2>意见反馈</h2>
+      <div class="fbWrap">
+        <div class="fbQr" id="qrBox" title="微信二维码">
+          <img id="qrImg" src="/static/assets/wechat.png" alt="微信二维码" loading="lazy">
+        </div>
+        <div class="fbText">
+          <div class="fbTitle">微信扫码加我，直接说</div>
+          <ul class="fbList">
+            <li>用着不顺手的地方、想要的功能</li>
+            <li>搜不到的歌、下载失败的素材</li>
+            <li>崩溃、卡顿、报错（能说清「点了什么就出错」最有用）</li>
+          </ul>
+          <div class="sub2" style="margin-top:4px">加的时候备注一下「帧藏」，我好认。</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>昵称</h2>
+      <div class="fieldRow">
+        <input class="inp" id="dspInput" placeholder="给自己起个名字，最多 24 字">
+        <button class="btn sm" id="btnDsp">保存</button>
+      </div>
+      <div class="msg" id="msgDsp"></div>
+    </section>
+
+    <section class="panel">
+      <h2>改密码</h2>
+      <div class="fieldRow">
+        <input class="inp" id="pwdOld" type="password" placeholder="原密码">
+        <input class="inp" id="pwdNew" type="password" placeholder="新密码（至少 8 位）">
+        <button class="btn sm" id="btnPwd">修改</button>
+      </div>
+      <div class="sub2">改完会退出登录，要用新密码重新登一次。</div>
+      <div class="msg" id="msgPwd"></div>
+    </section>
+  </main>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const KIND = [
+  ['image', '图片'], ['video', '视频'], ['audio', '音乐'],
+  ['link', '链接'], ['skill', 'skill'], ['doc', '文档'],
+];
+
+/* 登录态失效（401）时统一带回登录页，别把 not_login 这种原始码甩给用户看 */
+const _rawFetch = window.fetch.bind(window);
+window.fetch = async function (u, o) {
+  const init = Object.assign({ credentials: 'same-origin' }, o || {});
+  const r = await _rawFetch(u, init);
+  if (r.status === 401) {
+    let j = null;
+    try { j = await r.clone().json(); } catch (e) { }
+    if (j && j.error === 'not_login') {
+      location.href = '/login?next=' + encodeURIComponent(location.pathname);
+    }
+  }
+  return r;
+};
+
+function fmtSize(n) {
+  n = Number(n) || 0;
+  if (n < 1024) return n + ' B';
+  if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
+  if (n < 1073741824) return (n / 1048576).toFixed(1) + ' MB';
+  if (n < 1099511627776) return (n / 1073741824).toFixed(2) + ' GB';
+  return (n / 1099511627776).toFixed(2) + ' TB';
+}
+function msg(id, t, ok) { const m = $(id); m.textContent = t; m.className = 'msg ' + (ok ? 'ok' : 'err'); }
+function clearMsg(id) { $(id).className = 'msg'; }
+
+/* 头像：字母/汉字用首字，纯数字（手机号账号）用人像图标，避免出现一个「1」 */
+const AVATAR_SVG = '<svg viewBox="0 0 24 24" width="27" height="27" fill="none" ' +
+  'stroke="#4a3a1c" stroke-width="2.1" stroke-linecap="round"><circle cx="12" cy="7.6" r="3.9"/>' +
+  '<path d="M4.4 20.4c0-4.1 3.4-6.2 7.6-6.2s7.6 2.1 7.6 6.2"/></svg>';
+
+function avatar(name) {
+  const c = (name || '').trim().charAt(0);
+  if (/[\u4e00-\u9fa5A-Za-z]/.test(c)) return c.toUpperCase();
+  return AVATAR_SVG;
+}
+
+async function load() {
+  const r = await fetch('/api/auth/me', { credentials: 'same-origin' });
+  if (r.status === 401) { location.href = '/login?next=/account'; return; }
+  const d = await r.json();
+
+  const name = d.nick || d.display || d.username;
+  $('dsp').textContent = name;
+  $('ava').innerHTML = d.has_avatar
+    ? `<img src="/api/auth/avatar?v=${Date.now()}" alt="">`
+    : avatar(name);
+  $('acct').textContent = '账号 ' + d.username;
+  $('planTag').textContent = d.is_admin ? '管理员' : '内测账号';
+  $('adminLink').hidden = !d.is_admin;
+
+  const st = $('statTag');
+  if (!d.ok) {
+    st.textContent = '已到期';
+    st.className = 'tag bad';
+  } else {
+    st.textContent = '正常';
+    st.className = 'tag on';
+  }
+
+  // 永久账号：后台勾了「永久免费」后，中心返回 9999 天 + 到期日写「永久」，别给用户看 9999
+  const forever = d.is_admin || d.expires_at === '永久' || d.days_left >= 9999;
+  $('exp').textContent = forever ? '永久' : ((d.expires_at || '').slice(0, 10) || '不限');
+  $('days').textContent = forever ? '不限' : ((d.days_left === -1) ? '不限' : (d.days_left || 0) + ' 天');
+  // 云端状态：在线就是实时数；离线时明确告诉人「多久没联网了」，别让人以为服务器坏了
+  const c = d.cloud || {};
+  const cEl = $('cloud');
+  if (c.offline) {
+    cEl.textContent = '离线 ' + (c.verified_days_ago > 999 ? '未校验' : (c.verified_days_ago + ' 天未校验'));
+    cEl.style.color = '#c4574f';
+    cEl.title = (c.reason || '连不上账号中心') + '；离线宽限还剩 ' + (c.grace_days_left || 0) + ' 天';
+  } else {
+    cEl.textContent = '在线 · ' + (c.devices || 0) + ' 台设备';
+    cEl.style.color = '#69b478';
+    cEl.title = '账号、到期日、设备都由账号中心统一管理';
+  }
+  $('items').textContent = (d.items || 0) + ' 条';
+  $('created').textContent = (d.created_at || '—').slice(0, 10);
+  $('dspInput').value = d.display || '';
+
+  const kinds = d.kinds || {};
+  $('kinds').innerHTML = KIND.map(([k, label]) =>
+    `<div class="kbox"><div class="kk">${label}</div><div class="kn">${kinds[k] || 0}</div></div>`).join('');
+
+  loadRef();
+}
+
+async function loadRef() {
+  try {
+    const r = await fetch('/api/auth/ref', { credentials: 'same-origin' });
+    const d = await r.json();
+    if (!d.ok) {
+      $('refLink').value = '';
+      $('refLink').placeholder = d.error || '暂时拿不到邀请链接';
+      return;
+    }
+    $('refLink').value = d.link || '';
+    $('invN').textContent = (d.invited || 0) + ' 人';
+    $('invD').textContent = '+' + (d.reward_days || 0) + ' 天';
+    $('invP').textContent = (d.pending || 0) + ' 人';
+  } catch (e) {
+    $('refLink').placeholder = '连不上账号中心';
+  }
+}
+
+$('btnDsp').onclick = async () => {
+  clearMsg('msgDsp');
+  const v = $('dspInput').value.trim();
+  const r = await fetch('/api/auth/profile', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ display: v }), credentials: 'same-origin'
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) return msg('msgDsp', d.error || '保存失败');
+  msg('msgDsp', '已保存', true);
+  load();
+};
+
+$('btnPwd').onclick = async () => {
+  clearMsg('msgPwd');
+  const o = $('pwdOld').value, n = $('pwdNew').value;
+  if (!o || !n) return msg('msgPwd', '原密码和新密码都要填');
+  if (n.length < 8) return msg('msgPwd', '新密码至少 8 位');
+  const r = await fetch('/api/auth/password', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ old: o, new: n }), credentials: 'same-origin'
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) return msg('msgPwd', d.error || '修改失败');
+  $('pwdOld').value = ''; $('pwdNew').value = '';
+  msg('msgPwd', '密码已改，3 秒后带你去登录页…', true);
+  setTimeout(() => { location.href = '/login?next=/account'; }, 3000);
+};
+
+$('btnRefCopy').onclick = async () => {
+  const v = $('refLink').value.trim();
+  if (!v) return msg('msgRef', '还没有邀请链接，先检查账号中心是否连上', false);
+  try {
+    await navigator.clipboard.writeText(v);
+    msg('msgRef', '邀请链接已复制，发给朋友就行', true);
+  } catch (e) {
+    $('refLink').select();
+    msg('msgRef', '自动复制被拦了，已选中，按 Ctrl+C 复制', false);
+  }
+};
+
+$('btnOut').onclick = async () => {
+  await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
+  location.href = '/login';
+};
+
+/* 换头像 */
+$('avaWrap').onclick = () => $('avaFile').click();
+$('avaFile').onchange = async () => {
+  const f = $('avaFile').files[0];
+  if (!f) return;
+  if (f.size > 4 * 1024 * 1024) { msg('msgDsp', '头像不能超过 4 MB', false); $('avaFile').value = ''; return; }
+  const fd = new FormData();
+  fd.append('file', f);
+  const r = await fetch('/api/auth/avatar', { method: 'POST', body: fd });
+  const d = await r.json().catch(() => ({}));
+  $('avaFile').value = '';
+  if (!r.ok) return msg('msgDsp', d.error === 'not_login' ? '登录过期了，刷新一下页面' : (d.error || '上传失败'), false);
+  $('ava').innerHTML = `<img src="/api/auth/avatar?v=${d.v}" alt="">`;
+  clearMsg('msgDsp');
+};
+
+load();
+</script>
+</body>
+</html>

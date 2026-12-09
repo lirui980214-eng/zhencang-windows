@@ -1,0 +1,77 @@
+# 帧藏 · 仓库只放“能重建的代码与文档”，运行数据、用户素材、密钥、二进制一律不进
+
+# —— 用户素材与运行时数据 ——
+素材库/
+data/
+data_home/
+备份/
+logs/
+thumbnails/
+images/
+
+# —— 数据库与授权/会话 ——
+gallery.db
+gallery.db-*
+*.db
+*.db-wal
+*.db-shm
+license.json
+center_session.json
+center_url.txt
+heartbeat_queue.jsonl
+library_root.txt
+scan_roots.json
+data/admin_password.txt
+
+# —— 打包与构建产物 ——
+dist/
+build/
+__pycache__/
+*.py[cod]
+*.spec.tmp
+
+# —— 第三方音源脚本（各自作者版权，不进本仓） ——
+lx-sources/
+
+# —— 内嵌运行组件与大二进制：安装时由 tools/ZhenCang.iss 单独投放 ——
+tools/ffmpeg/
+tools/bili-host/profile-*/
+tools/client-host/profile-*/
+tools/**/profile-*/
+tools/anime-republic/
+tools/runtime/
+tools/mpv/
+tools/node/
+*.exe
+*.dll
+*.pdb
+*.zip
+
+# —— 本机私有配置与内部部署文档 ——
+local_secret.py
+center/部署说明.md
+center/*.secret
+
+# —— 密钥与卡密：绝对不能进公开/远程仓库 ——
+tools/license_private.pem
+tools/keys.csv
+tools/key_*.key
+center/center.secret
+tools/ds-gateway/certs/*.key.pem
+*.pem
+*.key
+
+# —— 日志 ——
+*.log
+tools/bili-host/host.log
+
+# —— 本机零碎 ——
+*.bak
+*.bak2
+*.bak3
+*.bak_*
+*.before_sync_*
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini

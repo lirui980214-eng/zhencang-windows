@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="zh-CN" style="background:#0b0d10">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>帧藏</title>
+<link rel="icon" type="image/png" href="/static/favicon.png">
+<link rel="stylesheet" href="/static/style.css?v=202612101745">
+<link rel="stylesheet" href="/static/clean.css?v=202612042038">
+</head>
+<body>
+<div id="updBar" hidden></div>
+
+<header class="topbar">
+  <div class="brand">
+    <img class="brandIcon" src="/static/favicon.png" alt="">
+    <span class="mark">帧藏</span>
+  </div>
+  <div class="searchwrap">
+    <input id="q" class="search" type="search" placeholder="搜索 文件名 / 正文 / 标签 / 提示词 / 角色 / 备注…" autocomplete="off">
+  </div>
+  <div class="acts">
+    <button id="btnAdmin" class="btn ghost" hidden title="发邀请码、看账号到期">后台</button>
+    <button id="btnDocOpen" class="btn ghost" title="把扣子/对话生成的 html、md、pdf 收进库">收文档</button>
+    <button id="btnUploadOpen" class="btn">上传</button>
+    <button id="btnSettings" class="btn ghost" hidden title="选择素材储存目录">设置</button>
+    <button id="btnVer" class="btn ghost" hidden title="检查新版本">v</button>
+    <button id="btnAccount" class="avaBtn" hidden title="个人信息" aria-label="个人信息">我</button>
+  </div>
+</header>
+
+<div class="kindbar" id="kindTabs"></div>
+
+<div class="filterbar">
+  <div id="typeChips" class="chips"></div>
+  <div class="spacer"></div>
+  <button id="btnPlaylist" class="btn ghost" hidden title="自定义播放列表：喜欢的歌放进去，循环听">播放列表</button>
+  <select id="sortSel" class="sel">
+    <option value="new">最新入库</option>
+    <option value="old">最早入库</option>
+    <option value="name">按文件名</option>
+    <option value="fav">收藏优先</option>
+    <option value="manual">手动排序（可拖动）</option>
+  </select>
+  <label class="toggle"><input type="checkbox" id="favOnly"><span>收藏</span></label>
+  <label class="toggle"><input type="checkbox" id="promptOnly"><span>含提示词</span></label>
+  <label class="openWith" id="linkOpenWithWrap" hidden title="链接页签里点「打开网页」时用哪个浏览器">
+    <select id="linkOpenWith" class="sel"></select>
+  </label>
+  <button id="btnMulti" class="btn ghost" title="多选：勾一批文件，统一归到某个用途 / 标签">多选</button>
+  <span id="multiActs" class="multiActs" hidden>
+    <span id="multiCount" class="multiCount">还没选</span>
+    <button id="btnMultiTag" class="btn" title="给勾中的这些文件统一设用途 / 加标签">批量归类</button>
+    <button id="btnMultiDel" class="btn danger" title="删掉勾中的这些文件（连磁盘上的原文件一起抹掉，删完找不回来）">批量删除</button>
+    <button id="btnMultiExit" class="btn ghost">退出</button>
+  </span>
+</div>
+
+<div id="tagbar" class="tagbar"></div>
+
+<!-- 在线找歌条：只在「音乐」页签出现，多音源自动搜索，搜歌 / 试听 / 下载 / 存进库 -->
+<div id="songBar" class="songBar" hidden>
+  <div class="ssWrap">
+    <div class="songSearch">
+      <span class="ssIcon">🔍</span>
+      <input id="songInput" class="ssInput" placeholder="在线搜歌：歌名 / 歌手，回车搜索（多音源自动切换）" autocomplete="off">
+      <button id="songSearchBtn" class="ssBtn">搜索</button>
+    </div>
+    <div id="songTips" class="ssTips" hidden></div>
+  </div>
+  <span class="ssHint" id="ssHint">搜到的歌可试听、拿歌词；点「下载入库」直接落进 <code>素材库\音乐</code>，要另存到别处再去库里点「下载原文件」。</span>
+  <button id="tuneBtn" class="tuneBtn" type="button" title="打开调音台（作用在播放条上）">调音</button>
+</div>
+
+<!-- 调音抽屉：v1.9 调音台整块装进来，音频图直接挂到播放条那块 <audio> 上；点抽屉外收起 -->
+<aside id="tuneDrawer" class="tuneDrawer">
+  <div class="tuneBody">
+    <iframe id="tuneFrame" title="帧藏调音台" src="about:blank"></iframe>
+  </div>
+</aside>
+
+<!-- 上游音源情报：只读清单，不参与搜索排序（铁律三路并发不受影响） -->
+<div id="songResults" class="songResults" hidden>
+  <div class="srHead">
+    <span id="songTitle">在线找歌</span>
+    <div class="spacer"></div>
+    <button id="songMore" class="btn ghost" hidden>更多结果</button>
+    <button id="songClose" class="btn ghost">关闭</button>
+  </div>
+  <div id="songList" class="songList"></div>
+</div>
+
+<!-- 视频页签：粘链接回车 → 本机 yt-dlp 解析，不需要登录态的站点可直接入库 -->
+<div id="vidBar" class="songBar" hidden>
+  <div class="songSearch">
+    <span class="ssIcon">🔗</span>
+    <input id="vidInput" class="ssInput" placeholder="粘贴视频链接，回车解析">
+    <button id="vidProbeBtn" class="ssBtn">解析</button>
+  </div>
+  <span class="ssHint" id="vidHint">粘链接按「解析」就直接出片子，并按最高画质自动落进 <code>素材库\参考视频</code>。抖音/快手/B站 免登录即可解析，抖音最高 1080P 原画直连分段下载。</span>
+</div>
+
+<!-- 视频解析结果：只显示本库解析出来的片子，解不出来就在原地告诉你为什么 -->
+<div id="vidResults" class="songResults" hidden>
+  <button id="vidClose" class="vidX" type="button" title="关闭（Esc）">×</button>
+  <button id="vidCancel" class="vidCancel" type="button" hidden title="停止等待（后端下载无法中断）">取消</button>
+  <div id="vidList" class="songList"></div>
+</div>
+
+<main id="grid" class="grid"></main>
+
+<!-- AI 板块：副标签顺序为豆包、扣子、DeepSeek、椒图 -->
+<section id="aiPane" class="panelPane" hidden>
+  <div class="panelSub" id="aiSubTabs">
+    <button class="chip on" type="button" data-ai="doubao">豆包</button>
+    <button class="chip" type="button" data-ai="coze">扣子</button>
+    <button class="chip" type="button" data-ai="deepseek">DeepSeek</button>
+    <button class="chip" type="button" data-ai="jiaotu">椒图</button>
+    <button class="chip chipReload" type="button" id="aiReload" title="重新加载当前站点">刷新</button>
+  </div>
+  <div class="panelBody">
+    <iframe id="aiFrame" class="panelFrame" title="豆包" src="about:blank" allow="clipboard-write *; clipboard-read *; autoplay *; fullscreen *; encrypted-media *" referrerpolicy="no-referrer"></iframe>
+    <div id="aiNotice" hidden></div>
+    <div id="aiLoading" hidden><span class="spin"></span><b id="aiLoadingText">正在打开…</b></div>
+  </div>
+</section>
+
+<!-- 影视板块：动漫是板块内 iframe（同源，可随布局缩放）；
+     B站/抖音/红果 全部走「独立宿主窗口贴进板块」——跨域 iframe 里的播放器脚本碰不到，
+     切站点按不停、也搬不成独立小窗。 -->
+<section id="filmPane" class="panelPane" hidden>
+  <div class="panelSub" id="filmSubTabs">
+    <button class="chip on" type="button" data-film="anime">动漫</button>
+    <button class="chip" type="button" data-film="bili">B站</button>
+    <button class="chip" type="button" data-film="douyin">抖音</button>
+    <button class="chip" type="button" data-film="hongguo">红果</button>
+    <button class="chip chipReload" type="button" id="filmReload" title="重新加载当前板块">刷新</button>
+  </div>
+  <div class="panelBody">
+    <iframe id="filmFrame" class="panelFrame" title="动漫" src="about:blank" hidden allow="autoplay; clipboard-write; clipboard-read; fullscreen; encrypted-media" referrerpolicy="no-referrer"></iframe>
+    <div id="biliStage" class="biliStage" hidden><span class="stageTip"></span></div>
+  </div>
+</section>
+
+<!-- 清理板块：全盘/指定目录查重，形态对齐 DupFinder。
+     左：扫描位置 / 扫描范围 / 相似图片检测 / 本次扫描
+     中：全部·完全相同·相似图片 三档 + 搜索 + 组列表
+     右：整组保留规则 + 组内文件网格（逐张 保留/删除）
+     底：全局已标记 → 移动到 / 永久删除 / 移入回收站 -->
+<section id="cleanPane" class="panelPane" hidden>
+  <div class="clWrap">
+    <aside class="clLeft">
+      <div class="clPanel">
+        <div class="clPanelHead">扫描位置</div>
+        <div class="clSeg" id="clScopeSeg">
+          <button class="on" type="button" data-scope="disk">全盘扫描</button>
+          <button type="button" data-scope="folder">指定文件夹</button>
+        </div>
+        <div class="clDrives" id="clDrives"></div>
+        <div class="clFolders" id="clFolders" hidden></div>
+        <div class="clAddRow" id="clAddRow" hidden>
+          <input class="clInp" id="clFolderInput" placeholder="粘完整路径，或点「选」" autocomplete="off">
+          <button class="clMini" id="clPickBtn" type="button">选</button>
+          <button class="clMini" id="clAddFolder" type="button">加</button>
+        </div>
+        <div class="clDriveBtns" id="clDriveBtns">
+          <button class="clMini" id="clRefresh" type="button">刷新磁盘</button>
+          <button class="clMini" id="clAll" type="button">全选</button>
+          <button class="clMini" id="clNone" type="button">全不选</button>
+        </div>
+        <div class="clHint" id="clDriveHint">拖动移动硬盘后点「刷新磁盘」</div>
+      </div>
+
+      <div class="clPanel">
+        <div class="clPanelHead">扫描范围</div>
+        <div class="clMinRow">
+          <span>最小文件大小</span>
+          <input class="clNum" id="clMinSize" type="number" min="0" step="1" value="4">
+          <span class="clUnit">KB</span>
+        </div>
+        <div class="clSubHead">文件类型</div>
+        <div class="clTypes" id="clTypes">
+          <label class="clChk"><input type="checkbox" data-type="image" checked><span>图片</span></label>
+          <label class="clChk"><input type="checkbox" data-type="video" checked><span>视频</span></label>
+          <label class="clChk"><input type="checkbox" data-type="doc" checked><span>文档</span></label>
+          <label class="clChk"><input type="checkbox" data-type="audio" checked><span>音频</span></label>
+          <label class="clChk"><input type="checkbox" data-type="archive" checked><span>压缩包</span></label>
+          <label class="clChk"><input type="checkbox" data-type="other" checked><span>其他</span></label>
+        </div>
+        <label class="clChk wide"><input type="checkbox" id="clSkipSys" checked><span>跳过系统目录与缓存目录</span></label>
+      </div>
+
+      <div class="clPanel">
+        <div class="clPanelHead">相似图片检测</div>
+        <label class="clChk wide"><input type="checkbox" id="clDhash" checked><span>启用感知哈希比对（dHash）</span></label>
+        <div class="clThrRow">
+          <span>相似阈值</span>
+          <b id="clThrVal">8 / 64</b>
+        </div>
+        <input class="clRange" id="clThr" type="range" min="0" max="32" step="1" value="8">
+        <div class="clHint" id="clThrHint">越大越宽松：8 抓改尺寸 / 重压缩，12 连裁剪也能命中</div>
+      </div>
+
+      <button class="clScanBtn" id="clScan" type="button">开始扫描</button>
+
+      <div class="clPanel">
+        <div class="clPanelHead">本次扫描</div>
+        <div class="clStats">
+          <div class="clStatBox"><b id="stScanned">0</b><span>已扫描</span></div>
+          <div class="clStatBox"><b id="stGroups">0</b><span>重复组</span></div>
+          <div class="clStatBox"><b id="stReclaim">0 B</b><span>可释放</span></div>
+        </div>
+        <button class="clLink" id="clExport" type="button">导出 CSV 报告</button>
+      </div>
+    </aside>
+
+    <main class="clMid">
+      <div class="clTabs" id="clTabs">
+        <button class="on" type="button" data-tab="all">全部 <i id="clCntAll">0</i></button>
+        <button type="button" data-tab="exact">完全相同 <i id="clCntExact">0</i></button>
+        <button type="button" data-tab="similar">相似图片 <i id="clCntSimilar">0</i></button>
+      </div>
+      <div class="clSearchRow">
+        <input class="clSearch" id="clSearch" placeholder="搜索文件名或路径…" autocomplete="off">
+      </div>
+      <div class="clGroups" id="clGroups"></div>
+      <div class="clMidFoot" id="clMidFoot">还没扫描过</div>
+    </main>
+
+    <section class="clRight">
+      <div class="clHead">
+        <div class="clHeadTop"><b id="clHeadTitle">重复组</b><span id="clHeadSub"></span></div>
+        <div class="clHeadMeta" id="clHeadMeta">选左边一组开始</div>
+      </div>
+      <div class="clRuleRow">
+        <select class="clSel" id="clRule">
+          <option value="libfirst">优先保留储存路径里的</option>
+          <option value="oldest">保留最早修改的文件</option>
+          <option value="newest">保留最新修改的文件</option>
+          <option value="short">保留路径最短的</option>
+          <option value="big">保留体积最大的</option>
+        </select>
+        <button class="clMini" id="clApplyAll" type="button">应用到全部组</button>
+      </div>
+      <div class="clGrpBar">
+        <span id="clGrpInfo">本组 —</span>
+        <span class="clGrpHint">鼠标拖框选批量标记 · Shift+拖拽 = 标为保留</span>
+        <button class="clMini" id="clKeepAll" type="button">本组全部保留</button>
+        <button class="clDelGroup" id="clDelGroup" type="button" disabled>删除本组 0 个</button>
+      </div>
+      <div class="clFiles" id="clFiles"></div>
+      <div class="clMarkBar">
+        <span class="clMarkText" id="clMarkText">全局已标记 0 个文件</span>
+        <button class="clLink" id="clUnmarkAll" type="button">全部取消标记</button>
+        <span class="clSpacer"></span>
+        <button class="clMini" id="clMove" type="button">移动到…</button>
+        <button class="clMini danger" id="clPurge" type="button">永久删除</button>
+        <button class="clRecycle" id="clRecycle" type="button">移入回收站 (0)</button>
+      </div>
+    </section>
+  </div>
+  <div class="clProgressBar"><i id="clBar"></i><span id="clProgText"></span></div>
+</section>
+
+<div id="sentinel" class="sentinel"></div>
+<div id="empty" class="empty" hidden>
+  <div class="emptyTitle">素材库还是空的</div>
+  <div class="emptyText">首次安装后这里还没有内容。上传自己的图片、视频、音乐或文档，就会在这里显示。</div>
+  <div class="emptyActions"><button id="emptyUpload" class="btn" type="button">上传第一批素材</button></div>
+</div>
+
+<!-- 详情抽屉 -->
+<aside id="drawer" class="drawer" hidden>
+  <div class="drawerHead">
+    <div class="drawerTitle" id="dTitle">—</div>
+    <div class="drawerTools">
+      <button id="dRename" class="iconBtn" title="改名（磁盘上的原文件一起改）">✎</button>
+      <button id="dPrev" class="iconBtn" title="上一个">←</button>
+      <button id="dNext" class="iconBtn" title="下一个">→</button>
+      <button id="dClose" class="iconBtn" title="关闭">✕</button>
+    </div>
+  </div>
+  <div class="drawerBody">
+    <div class="imgPane" id="dImgPane">
+      <img id="dImg" alt="">
+      <video id="dVideo" controls playsinline preload="metadata" hidden></video>
+      <audio id="dAudio" controls preload="metadata" hidden></audio>
+      <div id="dAudioPane" class="audioPane" hidden>
+        <div class="audioDisc"><span class="noteIcon">♪</span></div>
+        <div class="audioName" id="dAudioName">—</div>
+        <div class="audioSub" id="dAudioSub"></div>
+        <div class="audioBtns">
+          <button class="btn" id="dAudioPlay">播放</button>
+          <a class="btn ghost" id="dAudioDown" href="#" download>下载原文件</a>
+        </div>
+        <div class="audioMove">
+          <label>归档文件夹（在 素材库\音乐 下）</label>
+          <input id="fAlbum" class="inp" placeholder="填标签名，如 硬曲 / BGM / 影视配乐">
+          <button class="btn ghost" id="btnMove">按标签存入文件夹</button>
+          <div class="hintTxt">会把这首歌移到 <code id="audioMoveRoot">素材库\音乐\&lt;文件夹&gt;\</code>，库里这条记录跟着更新，不丢标签。</div>
+        </div>
+        <div class="audioPl">
+          <label>收进播放列表</label>
+          <div class="audioPlRow">
+            <select id="dPlSel" class="sel wide"></select>
+            <button class="btn ghost" id="dPlAdd">加入</button>
+          </div>
+          <div class="hintTxt">加入后进「播放列表」里循环听；库里文件和标签都不动。</div>
+        </div>
+      </div>
+      <div id="dLinkPane" class="linkPane" hidden></div>
+      <div id="dTextPane" class="textPane" hidden></div>
+    </div>
+    <div class="metaPane">
+      <div id="mBlocks">
+        <div class="row two" id="mRowType">
+          <label>用途<select id="fType" class="sel wide">
+            <option value="">未设</option>
+            <option>角色</option><option>场景</option><option>道具</option>
+            <option>风格参考</option><option>分镜</option><option>参考</option>
+            <option>教程图</option><option>教程视频</option><option>音乐</option><option>其他</option>
+          </select></label>
+          <label id="mProjectCell">项目<input id="fProject" class="inp" placeholder="作品 / 项目名"></label>
+        </div>
+        <label id="mSubjectRow">角色 / 主体<input id="fSubject" class="inp" placeholder="如：丙字七号楼 女主"></label>
+        <label id="mTagsRow">标签<input id="fTags" class="inp" placeholder="逗号分隔：画风,光影,机位"></label>
+        <div id="dRefRow" hidden>
+          <label class="promptLabel">参考图<span class="mini" id="dRefCount"></span></label>
+          <div class="refStrip" id="dRefStrip"></div>
+          <input type="file" id="dRefInput" accept="image/*" multiple hidden>
+        </div>
+        <div id="mPromptRow">
+          <label class="promptLabel">提示词
+            <button id="btnCopyPrompt" class="mini">复制</button>
+          </label>
+          <textarea id="fPrompt" class="ta" rows="6" placeholder="生成这条素材的完整提示词 / 说明"></textarea>
+        </div>
+        <div id="mNegWrap">
+          <label>负面提示词</label>
+          <textarea id="fNegative" class="ta small" rows="2"></textarea>
+        </div>
+        <div class="row two" id="mRowModel">
+          <label>模型 / 工具<input id="fModel" class="inp" placeholder="Seedance 2.5 / Seedream 5.5 / MJ"></label>
+          <label>参数<input id="fParams" class="inp" placeholder="16:9, 45s, 步数 28…"></label>
+        </div>
+      </div>
+      <label id="mNoteRow">备注<input id="fNote" class="inp"></label>
+      <div id="mLinkAuth" class="authBlock" hidden>
+        <label>账号名称<input id="fAccountName" class="inp" placeholder="给这份账号起个名，例如「工作邮箱」「Cinemap 主号」"></label>
+        <div class="row two">
+          <label>账号<input id="fAccount" class="inp" placeholder="登录账号 / 邮箱"></label>
+          <label>密码<input id="fPassword" class="inp" type="password" placeholder="登录密码"></label>
+        </div>
+        <div class="pwBtns">
+          <button id="btnPwEye" class="mini">显示密码</button>
+          <button id="btnPwCopy" class="mini">复制密码</button>
+        </div>
+      </div>
+      <div class="infoLine" id="dInfo"></div>
+      <div class="drawerFoot">
+        <button id="dFav" class="btn ghost">收藏</button>
+        <button id="dSave" class="btn">保存</button>
+        <button id="dUnlink" class="btn danger" title="只从库移除索引，不删除磁盘文件">移出库</button>
+        <a id="dDocDownload" class="btn ghost" href="#" download hidden>下载原文件</a>
+      </div>
+      <div class="pathLine" id="dPath"></div>
+    </div>
+  </div>
+</aside>
+<div id="mask" class="mask" hidden></div>
+
+<!-- 底部常驻播放条：全站唯一的播放器实例 -->
+<div id="player" class="player" hidden>
+  <div class="pLrc" id="pLrc" hidden>
+    <span class="pLrcDot">♪</span>
+    <span class="pLrcText" id="pLrcText"></span>
+  </div>
+  <div class="pRow">
+    <div class="pFace" id="pFace">♪</div>
+    <div class="pMeta">
+      <div class="pName" id="pName">—</div>
+      <div class="pSub" id="pSub"></div>
+    </div>
+    <button class="pBtn" id="pPrev" title="上一首">⏮</button>
+    <button class="pBtn big" id="pToggle" title="播放 / 暂停">▶</button>
+    <button class="pBtn" id="pNext" title="下一首">⏭</button>
+    <div class="pTime" id="pCur">0:00</div>
+    <input type="range" id="pSeek" class="pSeek" min="0" max="100" value="0" step="0.1">
+    <div class="pTime" id="pDur">0:00</div>
+    <button class="pBtn" id="pLoop" title="循环模式：列表循环"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9a5 5 0 0 1 5-5h9"/><path d="M15 1.6 18 4l-3 2.4"/><path d="M20 15a5 5 0 0 1-5 5H6"/><path d="M9 22.4 6 20l3-2.4"/></svg></button>
+    <button class="pBtn" id="pVolBtn" title="静音"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13L7.5 14.5H4z"/><path d="M15.5 9a4 4 0 0 1 0 6"/><path d="M18 6.6a7.4 7.4 0 0 1 0 10.8"/></svg></button>
+    <input type="range" id="pVol" class="pVol" min="0" max="1" value="1" step="0.01">
+    <button class="pBtn" id="pDownload" title="下载（可选音质）">⭳</button>
+    <button class="pBtn" id="pFav" title="加到播放列表（选列表）">＋</button>
+    <button class="pBtn" id="pClose" title="收起播放条">✕</button>
+    <audio id="pAudio" preload="metadata"></audio>
+  </div>
+</div>
+
+<!-- 自定义播放列表：喜欢的歌收进来，本列表循环播 -->
+<aside id="plPanel" class="plPanel" hidden>
+  <div class="plHead">
+    <div class="plTitle">播放列表</div>
+    <div class="spacer"></div>
+    <button id="plNew" class="btn ghost" title="新建一个列表">＋ 新建列表</button>
+    <button id="plClose" class="iconBtn" title="关闭">✕</button>
+  </div>
+  <div id="plChips" class="plChips"></div>
+  <div class="plBar">
+    <span id="plName" class="plCur">—</span>
+    <span id="plCount" class="plCount"></span>
+    <div class="spacer"></div>
+    <button id="plPlayAll" class="btn" title="从这个列表第一首开始，列表循环">全部播放</button>
+    <button id="plRename" class="btn ghost" title="改列表名">改名</button>
+    <button id="plDel" class="btn ghost" title="删列表（库里的歌不动）">删列表</button>
+  </div>
+  <div id="plList" class="plList"></div>
+</aside>
+
+<!-- 点 ＋ 时弹出的「加到哪个列表」选择器 -->
+<div id="plPick" class="plPick" hidden>
+  <div class="plPickTitle">加到哪个列表</div>
+  <div id="plPickList" class="plPickList"></div>
+  <button id="plPickNew" class="plPickNew" type="button">＋ 新建列表</button>
+</div>
+
+<!-- 点 ⭳ 时弹出的「下哪个音质」选择器 -->
+<div id="qPick" class="plPick" hidden>
+  <div class="plPickTitle">下载哪个音质</div>
+  <div id="qPickList" class="plPickList"></div>
+  <div class="qPickHint">原文件 = 库里现成的这份；其余从在线音源重取。音源不一定按请求码率给，<b>文件名里写的是实际格式和码率</b>。</div>
+</div>
+
+<!-- 上传弹窗：字段随当前类型固定，不混用 -->
+<div id="uploadModal" class="modal" hidden>
+  <div class="modalBox">
+    <div class="modalHead"><span id="upHead">上传图片</span><button id="upClose" class="iconBtn">✕</button></div>
+    <div class="modalBody">
+      <div id="upBlkFile" class="upFileBlk">
+        <input type="file" id="upFiles" multiple accept="image/*" hidden>
+        <div id="upStage" class="upStage">
+          <div id="upStageEmpty" class="upStageEmpty"><span id="upEmptyLead">还没选图片：点击</span><button type="button" id="upPickBtn" class="upPickBtn">选择文件</button><span class="upEmptyTail">，进行上传</span></div>
+          <div id="upPickPanel" class="upPickPanel" hidden>
+            <div class="upPickRow">
+              <button type="button" id="upPickMore" class="upPickBtn sm">继续选择文件</button>
+              <span id="upPickMeta" class="upPickMeta on"></span>
+            </div>
+            <div id="upFileList" class="upFileList"></div>
+          </div>
+        </div>
+        <div id="upFileFmt" class="upFileFmt"></div>
+      </div>
+
+      <!-- 视频专用：预览 + 参考图 + 提示词（跟截图那套一致） -->
+      <div id="upVidWrap" hidden>
+        <div class="vidNodeHead">
+          <span class="vnLabel">视频节点 <b id="upVidNo">1</b></span>
+          <span class="vnRes" id="upVidRes">— × —</span>
+        </div>
+        <div class="vidStage">
+          <div class="vidStageEmpty" id="upVidEmpty"><span>还没选视频：点击</span><button type="button" id="upPickBtnV" class="upPickBtn">选择文件</button><span>，进行上传</span></div>
+          <video id="upVidPrev" controls preload="metadata" playsinline hidden></video>
+        </div>
+        <div class="refRow">
+          <div class="refStrip" id="upRefStrip"></div>
+          <button type="button" class="refAdd" id="upRefAdd" title="加参考图（可以多张，编号会自动排）">+ 参考图</button>
+          <input type="file" id="upRefs" accept="image/*" multiple hidden>
+        </div>
+        <div class="pnLabel">视频提示词</div>
+        <div class="promptBox">
+          <textarea id="upPromptV" class="ta promptBig" rows="9" placeholder="写提示词：镜头、场景、角色、动作、参考图怎么用…（可以直接引用参考图1、参考图2）"></textarea>
+          <div class="wc" id="upWc">总字数 0</div>
+        </div>
+        <!-- 图二那种卡脚：方角标签 + 参数行 -->
+        <div class="matFoot">
+          <span class="matTag" id="upMatType">未分类</span>
+          <span class="matMeta" id="upMatMeta">— × — · 参考图 0 张</span>
+        </div>
+      </div>
+
+      <label id="upBlkUrl">网址
+        <input id="upUrl" class="inp" placeholder="https://…">
+      </label>
+
+      <label id="upBlkTitle">标题（不填就用域名）
+        <input id="upTitleIn" class="inp">
+      </label>
+
+      <div id="upBlkCover" class="upCoverBlk">
+        <span class="upCoverLabel">封面图（选填，有图卡片就显示图）</span>
+        <input type="file" id="upCover" accept="image/*" hidden>
+        <div id="upCoverStage" class="upStage coverStage">
+          <div id="upCoverEmpty" class="upStageEmpty"><span>还没选封面图：点击</span><button type="button" id="upCoverBtn" class="upPickBtn">选择封面图</button><span>，进行上传</span></div>
+          <div id="upCoverPrev" class="upPickPanel" hidden>
+            <img id="upCoverImg" alt="">
+            <div class="upPickRow">
+              <button type="button" id="upCoverMore" class="upPickBtn sm">重新选择封面</button>
+              <span id="upCoverMeta" class="upPickMeta on"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <label id="upBlkSong">歌曲名称
+        <input id="upSongName" class="inp" placeholder="填歌名，不填就用文件名">
+      </label>
+
+      <label id="upBlkArtist">演唱歌手
+        <input id="upSongArtist" class="inp" placeholder="如：周杰伦（多人用 / 隔开）">
+      </label>
+
+      <div class="row two" id="upRowTwo">
+        <label id="upBlkType">用途<select id="upType" class="sel wide"></select></label>
+        <label id="upBlkProject">项目<input id="upProject" class="inp"></label>
+      </div>
+
+      <label id="upBlkTags">标签<input id="upTags" class="inp" placeholder="逗号分隔"></label>
+      <label id="upBlkPrompt">提示词<button type="button" class="pmOpen" data-pmopen="upPrompt" title="放大到整屏大框里写，方便粘贴长提示词">⤢ 大框</button><textarea id="upPrompt" class="ta small" rows="3"></textarea></label>
+
+      <label id="upBlkNote">说明<textarea id="upNote" class="ta small" rows="2" placeholder="可选：它是什么、用在哪"></textarea></label>
+      <button id="upDo" class="btn wide">确认上传</button>
+      <div class="upHint" id="upHint"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 参考图 + 提示词 一起看（点抽屉里的参考图就弹这个） -->
+<div id="refViewModal" class="modal" hidden>
+  <div class="modalBox rvBox">
+    <div class="modalHead"><span id="rvHead">参考图 1</span><button id="rvClose" class="iconBtn">✕</button></div>
+    <div class="modalBody">
+      <div class="rvStage">
+        <button type="button" id="rvPrev" class="rvNav">‹</button>
+        <img id="rvImg" alt="">
+        <button type="button" id="rvNext" class="rvNav">›</button>
+      </div>
+      <div class="rvBar">
+        <span class="rvLabel">提示词</span>
+        <span class="rvWc" id="rvWc">0 字</span>
+        <button type="button" id="rvCopy" class="btn ghost rvCopy">复制</button>
+      </div>
+      <textarea id="rvText" class="ta rvTa" rows="6" placeholder="这张图单独的提示词，可以直接粘进来"></textarea>
+      <div class="rvFoot">
+        <button type="button" id="rvCancel" class="btn ghost">关闭</button>
+        <button type="button" id="rvSave" class="btn">保存这张的提示词</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 大提示词框（点小框/「⤢ 大框」就弹这个，方便整段粘贴） -->
+<div id="pmModal" class="modal" hidden>
+  <div class="modalBox pmBox">
+    <div class="modalHead"><span id="pmHead">提示词</span><button id="pmClose" class="iconBtn">✕</button></div>
+    <div class="modalBody">
+      <textarea id="pmText" class="ta pmTa" placeholder="整段提示词粘在这里，写完点「写回」"></textarea>
+      <div class="pmFoot">
+        <span class="pmWc" id="pmWc">0 字</span>
+        <button type="button" id="pmCancel" class="btn ghost">取消</button>
+        <button type="button" id="pmOk" class="btn">写回</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 删除确认：首次突出磁盘文件也会删除，之后每次仍需确认 -->
+<div id="deleteModal" class="modal" hidden>
+  <div class="modalBox">
+    <div class="modalHead"><span id="delTitle">确认删除</span><button id="delClose" class="iconBtn" type="button">✕</button></div>
+    <div class="modalBody">
+      <div id="delFirst" class="dangerHint" hidden><strong>首次删除提醒</strong><br>删除后，库记录和磁盘上的原文件都会永久删除，无法恢复。请确认不再需要这些文件。</div>
+      <div id="delDetail" class="deleteDetail"></div>
+      <div class="deleteActions">
+        <button id="delCancel" class="btn ghost" type="button">取消</button>
+        <button id="delOk" class="btn btnDanger" type="button">删除库记录和磁盘文件</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 素材储存目录：安装后仍可修改，旧库文件不自动搬动 -->
+<div id="storageModal" class="modal" hidden>
+  <div class="modalBox">
+    <div class="modalHead"><span>素材储存目录</span><button id="storageClose" class="iconBtn" type="button">✕</button></div>
+    <div class="modalBody">
+      <label>之后的上传和下载保存到
+        <div class="storagePathRow">
+          <input id="storagePath" class="inp" placeholder="例如 D:\帧藏素材">
+          <button id="storageBrowse" class="btn ghost" type="button">选择文件夹</button>
+        </div>
+      </label>
+      <div id="storageInstall" class="hintTxt"></div>
+      <div id="migBox" class="migBox" hidden>
+        <div id="migTxt" class="hintTxt">正在把旧文件搬到新目录…</div>
+        <div class="migBar"><i id="migFill"></i></div>
+      </div>
+      <div class="hintTxt">换目录会把旧文件按原来的分类和文件夹一起搬过去（例如「音乐\常听」里的文件仍在新目录的同名文件夹里）；已经入库的条目会跟着更新指向。</div>
+      <button id="storageSave" class="btn wide" type="button">保存目录</button>
+    </div>
+  </div>
+</div>
+
+<!-- 收文档：只贴链接，把页面抓成本地文件入库 -->
+<div id="docModal" class="modal" hidden>
+  <div class="modalBox docBox">
+    <div class="modalHead"><span>收文档（贴链接抓下来）</span><button id="docClose" class="iconBtn">✕</button></div>
+    <div class="modalBody">
+      <div class="docUrlRow">
+        <label class="docUrlLabel">文档链接
+          <input id="docUrl" class="inp" placeholder="https://…（扣子分享页，或任何网页）">
+        </label>
+        <button id="docUrlGo" class="btn">抓下来入库</button>
+      </div>
+      <div class="rnHint" id="docUrlHint">把链接的页面抓下来，存成本地 html / pdf / md 再入库，之后离线也能看。要登录的页面会抓成空壳，那种情况改用「上传」收电脑上的文件。</div>
+    </div>
+    <div class="docFoot">
+      <span class="docHint">抓下来的文档落到 <code id="docStorageRoot">素材库\文档\</code></span>
+      <div class="spacer"></div>
+      <button id="docCancel" class="btn ghost">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- 改名：连磁盘上的原文件一起改 -->
+<div id="rnModal" class="modal" hidden>
+  <div class="modalBox rnBox">
+    <div class="modalHead"><span id="rnHead">改个名字</span><button id="rnClose" class="iconBtn">✕</button></div>
+    <div class="modalBody">
+      <label>新名字（扩展名不用写）<input id="rnName" class="inp" placeholder="原名"></label>
+      <div class="rnHint" id="rnHint">会连磁盘上的原文件一起改名；缩略图、参考图、标签都保留。</div>
+    </div>
+    <div class="docFoot">
+      <span class="rnPath" id="rnPath"></span>
+      <div class="spacer"></div>
+      <button id="rnCancel" class="btn ghost">取消</button>
+      <button id="rnOk" class="btn">改名</button>
+    </div>
+  </div>
+</div>
+
+<!-- 批量归类弹窗：把勾中的这批文件挪到某个副标签（用途），可选再加子标签 -->
+<div id="bulkModal" class="modal" hidden>
+  <div class="modalBox">
+    <div class="modalHead"><span>批量归类</span><button id="bkClose" class="iconBtn">✕</button></div>
+    <div class="modalBody">
+      <div class="bkCount" id="bkCount">—</div>
+      <div class="bkLabel">归类到副标签（点一下选上，再点一下取消；一个文件只归一个）</div>
+      <div id="bkUses" class="bkTags"></div>
+      <div class="bkLabel">子标签（可选，可多选；只列所选副标签下面的子标签）</div>
+      <div id="bkTags" class="bkTags"></div>
+      <button id="bkDo" class="btn wide">应用到选中的文件</button>
+      <div class="upHint" id="bkDoHint">副标签不选 = 什么都不改；子标签不勾 = 只把它们挪到副标签里。</div>
+    </div>
+  </div>
+</div>
+
+<!-- 新建用途弹窗 -->
+<div id="typeModal" class="modal" hidden>
+  <div class="modalBox">
+    <div class="modalHead"><span id="tyTitle">新建用途</span><button id="tyClose" class="iconBtn">✕</button></div>
+    <div class="modalBody">
+      <div class="tyHint" id="tyHint"></div>
+      <label>名称<input id="tyName" class="inp" placeholder="如：表情、打光、武器、机甲"></label>
+      <button id="tyDo" class="btn wide">添加</button>
+    </div>
+  </div>
+</div>
+
+<!-- 看图灯箱：点一下放大铺满屏幕，再点一下退回原界面 -->
+<div id="lightbox" class="lightbox" hidden><img id="lbImg" alt=""><span class="lbHint">再点一下关闭</span></div>
+
+<div id="toast" class="toast" hidden></div>
+<!-- 管理后台 / 个人中心：用弹层 iframe 打开，不离开当前页，音乐和视频弹窗都不中断 -->
+<div class="frameModal" id="frameModal" hidden>
+  <div class="fmBox">
+    <div class="fmBar"><span id="fmTitle">管理后台</span><button id="fmBack" type="button">返回</button></div>
+    <iframe id="fmFrame" src="about:blank" title="面板"></iframe>
+  </div>
+</div>
+<script src="/static/app.js?v=202612101745"></script>
+<script src="/static/clean.js?v=202612042038"></script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
