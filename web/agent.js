@@ -76,6 +76,7 @@
     state.open = force === undefined ? !state.open : !!force;
     el.panel.hidden = !state.open;
     el.pet.classList.toggle('on', state.open);
+    el.pet.classList.toggle('busy', state.open);   // 干活时就原地踏步，空闲才自己溜达
     if (state.open) {
       el.pet.style.transform = '';
       if (state.setting || !state.cfg || !state.cfg.has_key) showSetting();
@@ -114,16 +115,23 @@
       el.petImg.dataset.k = k;
       el.petImg.src = PET_DIR + k + '.png';
     }
-    el.avatar.classList.add('emote');
-    setTimeout(function () { el.avatar.classList.remove('emote'); }, 900);
   }
-  /* 不用它的时候自己溜达：面板收起才走动，展开就归位 */
+
+  /* 不用它的时候自己溜达：面板收起才走动，展开就归位、原地踏步 */
+  var walkTimer = 0;
   function wander() {
     if (state.open || !el.pet) return;
-    var x = Math.round(Math.random() * 40 - 20);
-    var y = Math.round(Math.random() * 20 - 10);
-    el.pet.style.transform = 'translate(' + x + 'px,' + y + 'px)';
-    el.avatar.classList.toggle('flip', x < -6);
+    var x = Math.round(Math.random() * 130 - 80);
+    el.pet.style.transform = 'translateX(' + x + 'px)';
+    el.pet.classList.remove('walk');
+    void el.pet.offsetWidth;                 // 重启动画，不然连走两步没反应
+    el.pet.classList.add('walk');
+    clearTimeout(walkTimer);
+    walkTimer = setTimeout(function () { el.pet.classList.remove('walk'); }, 950);
+  }
+
+  function scheduleWander() {
+    setTimeout(function () { wander(); scheduleWander(); }, 5000 + Math.random() * 6000);
   }
 
   /* ---------------- 设置态 ---------------- */
@@ -467,7 +475,6 @@
   }
 
   function setConnected(on) {
-    el.avatar.style.borderColor = on ? 'rgba(216,165,87,.55)' : '#5a3a36';
     el.dot.style.opacity = on ? '' : '.5';
   }
 
@@ -491,8 +498,8 @@
     build();
     loadCfg().then(function () { setEmotion('neutral'); }).catch(function () {});
     connect();
-    setInterval(wander, 7000);            // 没人理它的时候自己在角上挪两步
-    setTimeout(wander, 2500);
+    scheduleWander();                    // 没人理它的时候自己在角上走两步
+    setTimeout(wander, 3000);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
