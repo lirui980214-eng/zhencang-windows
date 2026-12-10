@@ -51,7 +51,7 @@ def _unprotect(data: bytes) -> bytes:
         ctypes.windll.kernel32.LocalFree(out.pbData)
 
 
-DEFAULTS = {"provider": "deepseek", "model": "deepseek-flash", "key": ""}
+DEFAULTS = {"provider": "deepseek", "model": "deepseek-flash", "key": "", "thinking": ""}
 
 
 def load() -> dict:

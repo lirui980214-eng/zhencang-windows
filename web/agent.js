@@ -171,7 +171,63 @@
       return;
     }
     el.body.appendChild(h('div', 'zca-hint',
-      '可以问我：库里有多少素材、找某个关键词的视频、某个标签下有什么。'));
+      '可以问我：库里有多少素材、找某个关键词的视频、给这几张打个标签、跳到那条、放这首歌。'));
+  }
+
+  /* ---------------- 界面执行 ---------------- */
+  function runUi(ui) {
+    (ui || []).forEach(function (a) {
+      if (!a) return;
+      if (a.action === 'focus') doFocus(a.kind, a.ids || []);
+      else if (a.action === 'play') doPlay(a.id);
+      else if (a.action === 'refresh') doRefresh(a.ids || []);
+    });
+  }
+
+  function doFocus(kind, ids) {
+    var tab = document.querySelector('#kindTabs .kindtab[data-kind="' + kind + '"]');
+    if (tab) tab.click();
+    // 切页签会异步重建网格，等它稳定再定位，否则高亮会被重建抹掉
+    setTimeout(function () { locate(ids, 0); }, 1000);
+  }
+
+  function locate(ids, attempt) {
+    var card = document.querySelector('#grid .card[data-id="' + ids[0] + '"]');
+    if (!card) {
+      if (attempt < 20) setTimeout(function () { locate(ids, attempt + 1); }, 180);
+      return;
+    }
+    setTimeout(function () {
+      if (!document.querySelector('#grid .card[data-id="' + ids[0] + '"]')) {
+        if (attempt < 20) setTimeout(function () { locate(ids, attempt + 1); }, 180);
+        return;
+      }
+      var y = card.getBoundingClientRect().top + window.pageYOffset
+            - Math.max(90, (window.innerHeight - card.offsetHeight) / 2);
+      try { window.scrollTo({ top: y, behavior: 'smooth' }); } catch (e) { window.scrollTo(0, y); }
+      setTimeout(function () {
+        if (Math.abs(window.pageYOffset - y) > 60) window.scrollTo(0, y);
+      }, 420);
+      ids.forEach(function (id, i) {
+        var c = document.querySelector('#grid .card[data-id="' + id + '"]');
+        if (!c) return;
+        c.classList.add('zca-focus');
+        setTimeout(function () { c.classList.remove('zca-focus'); }, 1500 + i * 120);
+      });
+    }, 120);
+  }
+
+  function doPlay(id) {
+    if (typeof window.playItem === 'function') window.playItem(id);
+  }
+
+  function doRefresh(ids) {
+    if (!ids.length) return;
+    ids.slice(0, 50).forEach(function (id) {
+      fetch('/api/item/' + id).then(function (r) { return r.ok ? r.json() : null; }).then(function (it) {
+        if (it && typeof window.refreshCard === 'function') window.refreshCard(id, it);
+      }).catch(function () {});
+    });
   }
 
   /* ---------------- 网络 ---------------- */
@@ -210,6 +266,7 @@
         (m.tools || []).forEach(toolLine);
         bubble(m.text || '', false);
         setEmotion(m.emotion || 'neutral');
+        runUi(m.ui);
         el.sub.textContent = '在库里找东西、问数量';
         return;
       }

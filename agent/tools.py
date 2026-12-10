@@ -37,6 +37,62 @@ SCHEMAS = [
             "parameters": {"type": "object", "properties": {}},
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_item",
+            "description": "看某一条素材的详情（名称、板块、标签、大小）。用户说「这条是什么」时用。",
+            "parameters": {"type": "object", "properties": {"id": {"type": "integer"}}, "required": ["id"]},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "tag_items",
+            "description": "给素材批量加标签或去掉标签。用户说「把这几张打个分镜标签」「把这个标签去掉」时用。",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "ids": {"type": "array", "items": {"type": "integer"}, "description": "要改的条目 id，最多 50 条"},
+                    "add": {"type": "array", "items": {"type": "string"}, "description": "要加的标签"},
+                    "remove": {"type": "array", "items": {"type": "string"}, "description": "要去掉的标签"},
+                },
+                "required": ["ids"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "rename_item",
+            "description": "给某一条素材改名（磁盘原文件跟着改、扩展名不动；链接只改显示标题）。",
+            "parameters": {
+                "type": "object",
+                "properties": {"id": {"type": "integer"}, "name": {"type": "string"}},
+                "required": ["id", "name"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "focus_items",
+            "description": "把界面切到对应板块、滚动定位到这些条目。用户说「打开给我看看」「跳到那条」时用。",
+            "parameters": {
+                "type": "object",
+                "properties": {"ids": {"type": "array", "items": {"type": "integer"}}},
+                "required": ["ids"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "play_audio",
+            "description": "播放库里某一首音乐。用户说「放这首」「听一下」时用。",
+            "parameters": {"type": "object", "properties": {"id": {"type": "integer"}}, "required": ["id"]},
+        },
+    },
 ]
 
 KINDS = {"image": "图片", "video": "视频", "audio": "音乐", "doc": "文档", "link": "链接", "skill": "skill"}
@@ -79,7 +135,112 @@ def library_stats():
             "text": "共 %d 条：%s" % (total, text)}
 
 
-RUNNERS = {"search_items": search_items, "library_stats": library_stats}
+def get_item(id=None):
+    it = db.get_item(int(id or 0))
+    if not it:
+        return {"summary": "没有这条：%s" % id, "count": 0, "text": "", "error": True}
+    b = _brief(it)
+    text = "%s（%s，%.1f MB，标签：%s）" % (b["name"], KINDS.get(b["kind"], b["kind"]),
+                                        b["size_mb"], "、".join(b["tags"]) or "无")
+    return {"summary": text, "count": 1, "text": text, "item": b}
+
+
+def _ids(v, cap=50):
+    out = []
+    for raw in (v or []):
+        try:
+            n = int(raw)
+        except (TypeError, ValueError):
+            continue
+        if n > 0 and n not in out:
+            out.append(n)
+        if len(out) >= cap:
+            break
+    return out
+
+
+def tag_items(ids=None, add=None, remove=None, tag=None, tags=None):
+    ids = _ids(ids)
+    extra = []
+    for v in (tag, tags):
+        if isinstance(v, str):
+            extra.append(v)
+        elif isinstance(v, (list, tuple)):
+            extra.extend([str(x) for x in v])
+    add = [str(t).strip() for t in (list(add or []) + extra) if str(t).strip()]
+    add = list(dict.fromkeys(add))[:8]
+    rem = [str(t).strip() for t in (remove or []) if str(t).strip()][:8]
+    if not ids:
+        return {"summary": "没给条目 id", "count": 0, "text": "", "error": True}
+    if not add and not rem:
+        return {"summary": "没说要加还是去哪个标签", "count": 0, "text": "", "error": True}
+    ok = 0
+    changed = []
+    for i in ids:
+        it = db.get_item(i)
+        if not it:
+            continue
+        raw = it.get("tags")
+        if isinstance(raw, list):
+            cur = list(raw)
+        else:
+            try:
+                cur = json.loads(raw or "[]")
+            except Exception:
+                cur = []
+        keep = [t for t in cur if t not in rem and t not in add]
+        db.update_item(i, tags=keep + add)
+        ok += 1
+        changed.append(i)
+    parts = []
+    if add:
+        parts.append("加上「%s」" % "、".join(add))
+    if rem:
+        parts.append("去掉「%s」" % "、".join(rem))
+    summary = "已给 %d 条%s" % (ok, "，".join(parts))
+    return {"summary": summary, "count": ok, "text": summary,
+            "ui": [{"action": "refresh", "ids": changed}]}
+
+
+def rename_item(id=None, name=""):
+    item_id = int(id or 0)
+    new = (name or "").strip()
+    if not item_id or not new:
+        return {"summary": "缺 id 或新名字", "count": 0, "text": "", "error": True}
+    try:
+        db.rename_item(item_id, new)
+    except ValueError as e:
+        return {"summary": "改名失败：%s" % e, "count": 0, "text": "", "error": True}
+    it = db.get_item(item_id) or {}
+    summary = "已改名为「%s」" % (it.get("filename") or new)
+    return {"summary": summary, "count": 1, "text": summary,
+            "ui": [{"action": "refresh", "ids": [item_id]}]}
+
+
+def focus_items(ids=None):
+    ids = _ids(ids, cap=20)
+    if not ids:
+        return {"summary": "没给条目 id", "count": 0, "text": "", "error": True}
+    first = db.get_item(ids[0]) or {}
+    kind = first.get("kind") or "image"
+    summary = "已跳到那 %d 条" % len(ids)
+    return {"summary": summary, "count": len(ids), "text": summary,
+            "ui": [{"action": "focus", "kind": kind, "ids": ids}]}
+
+
+def play_audio(id=None):
+    item_id = int(id or 0)
+    it = db.get_item(item_id)
+    if not it or (it.get("kind") or "") != "audio":
+        return {"summary": "这条不是音乐", "count": 0, "text": "", "error": True}
+    name = it.get("song_title") or it.get("filename") or ""
+    summary = "开始播放《%s》" % name
+    return {"summary": summary, "count": 1, "text": summary, "ui": [{"action": "play", "id": item_id}]}
+
+
+RUNNERS = {"search_items": search_items, "library_stats": library_stats, "get_item": get_item,
+           "tag_items": tag_items, "rename_item": rename_item,
+           "focus_items": focus_items, "play_audio": play_audio}
 
 
 def run(name: str, args: dict) -> dict:

@@ -28,7 +28,7 @@ def agent_config():
 
 @router.post("/api/agent/config")
 def agent_config_save(body: dict):
-    patch = {k: body.get(k) for k in ("provider", "model", "base_url", "key") if body.get(k) is not None}
+    patch = {k: body.get(k) for k in ("provider", "model", "base_url", "key", "thinking") if body.get(k) is not None}
     cfg = store.save(**patch)
     return {"ok": True, "provider": cfg["provider"], "model": cfg["model"],
             "has_key": bool(cfg.get("key")), "key_masked": store.masked(cfg)}

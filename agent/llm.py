@@ -42,6 +42,9 @@ def chat(cfg: dict, messages: list, tools=None, timeout=90, max_tokens=800) -> d
     if tools:
         body["tools"] = tools
         body["tool_choice"] = "auto"
+    # 方舟默认开着深度思考，问一句「库里有多少」也要等十几秒；素材库这种短问答用不上，默认关掉
+    if cfg.get("provider") == "ark":
+        body["thinking"] = {"type": "enabled" if cfg.get("thinking") else "disabled"}
     req = urllib.request.Request(
         url, data=json.dumps(body).encode("utf-8"), method="POST",
         headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"})

@@ -12,7 +12,11 @@ SYSTEM = """你是「帧藏」里的助手，一个本机素材库的管家。
 1. 只依据工具返回的数据说话，不许编造文件名、数量、标签。
 2. 用户问库里有什么、找东西、问数量 → 先调工具，拿到结果再回答。
 3. 中文回答，短，最多三句；条目多就列前三条再报总数。
-4. 不知道就说不知道，不要猜。"""
+4. 不知道就说不知道，不要猜。
+5. 能改库的只有两个：tag_items 加/去标签、rename_item 改名。能控界面的有两个：focus_items 跳到某条、play_audio 播放。只在用户明确要求时才用，一次最多 50 条。
+6. 用户说「这些」「那几张」但没给具体 id 时，先用 search_items 查清楚，再用查到的 id 操作，不要瞎猜。
+7. 改完只报结果（改了几条、改成了什么），不要解释工具怎么用。
+8. 用户说「跳到那条」「打开看看」→ 查到 id 后直接用 focus_items，不要逐条 get_item 查详情。"""
 
 
 class NeedKey(Exception):
@@ -34,13 +38,20 @@ def run_turn(text: str, cfg: dict) -> dict:
         raise NeedKey()
     msgs = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": text}]
     logs = []
-    for round_no in range(2):
-        r = llm.chat(cfg, msgs, tools=tools.SCHEMAS if round_no == 0 else None)
+    seen = set()
+    for round_no in range(4):
+        r = llm.chat(cfg, msgs, tools=tools.SCHEMAS)
         m = (r.get("choices") or [{}])[0].get("message") or {}
         calls = m.get("tool_calls") or []
         if not calls:
-            return {"text": (m.get("content") or "").strip() or "（模型没有给出回答）",
-                    "emotion": _emotion(logs), "tools": logs}
+            out = (m.get("content") or "").strip()
+            if "｜｜DSML｜｜" in out:      # 模型偶尔把工具协议当正文吐出来，别显示给用户
+                out = ""
+            return {"text": out or "这个我没查到，换个说法再试一次？",
+                    "emotion": _emotion(logs), "tools": logs,
+                    "ui": [u for l in logs for u in (l.get("ui") or [])]}
+        if round_no == 3:               # 最后一轮不再执行，防止原地打转
+            break
         msgs.append({"role": "assistant", "content": m.get("content") or "", "tool_calls": calls})
         for c in calls:
             fn = (c.get("function") or {})
@@ -49,10 +60,19 @@ def run_turn(text: str, cfg: dict) -> dict:
                 args = json.loads(fn.get("arguments") or "{}")
             except Exception:
                 args = {}
+            sig = name + json.dumps(args, sort_keys=True, ensure_ascii=False)
+            if sig in seen:
+                msgs.append({"role": "tool", "tool_call_id": c.get("id") or name,
+                             "content": "这条已经执行过，不要重复调用。"})
+                continue
+            seen.add(sig)
             res = tools.run(name, args)
             logs.append({"name": name, "args": args,
-                         "summary": res.get("summary", ""), "count": res.get("count", 0)})
+                         "summary": res.get("summary", ""), "count": res.get("count", 0),
+                         "ui": res.get("ui") or []})
             msgs.append({"role": "tool", "tool_call_id": c.get("id") or name,
                          "content": res.get("text") or res.get("summary") or ""})
-    return {"text": "这个我还没想清楚，换个说法再试一次？",
-            "emotion": _emotion(logs), "tools": logs}
+    tail = "；".join(l.get("summary") or "" for l in logs[-2:] if l.get("summary"))
+    return {"text": tail or "这个我没查到，换个说法再试一次？",
+            "emotion": _emotion(logs), "tools": logs,
+            "ui": [u for l in logs for u in (l.get("ui") or [])]}
