@@ -694,6 +694,8 @@ function updatePlayerUI() {
   const on = !!P.mode;
   $('player').hidden = !on;
   document.body.classList.toggle('has-player', on);
+  if (isPaneKind(state.kind)) fitPane();
+  keepBottomIfNear();
   if (!on) return;
   $('pName').textContent = P.name || '';
   $('pSub').textContent = P.sub || '';
@@ -879,6 +881,7 @@ function lrcHide() {
   const box = $('pLrc');
   if (box) box.hidden = true;
   document.body.classList.remove('has-lrc');
+  keepBottomIfNear();
 }
 
 function lrcShow() {
@@ -886,6 +889,7 @@ function lrcShow() {
   if (!box || !LRC.lines.length) return;
   box.hidden = false;
   document.body.classList.add('has-lrc');
+  keepBottomIfNear();
 }
 
 async function loadLrc(itemId) {
@@ -1176,14 +1180,29 @@ function updateSearchHint() {
   }
 }
 
-/* 板块页要占满「标签栏以下」的整块区域：高度按它自己落在哪儿算，不写死 */
+/* 播放条出现 / 歌词行切换会让页面底部变高。用户本来贴着底边看的时候，
+   把滚动一起跟到底，否则最后一行会被压在播放条下面 */
+function keepBottomIfNear() {
+  const el = document.scrollingElement;
+  if (!el) return;
+  if (el.scrollHeight - el.scrollTop - window.innerHeight < 130) {
+    window.scrollTo(0, el.scrollHeight);
+  }
+}
+
+/* 板块页要占满「标签栏以下」的整块区域：高度按它自己落在哪儿算，不写死；
+   底部播放条是 fixed 浮层（68 / 98px），面板高度得跟着扣，
+   否则面板底会伸到条下面，或者反过来留出一条空白带 */
 function fitPane() {
   const p = state.kind === 'ai' ? $('aiPane')
     : (state.kind === 'film' ? $('filmPane')
       : (state.kind === 'clean' ? $('cleanPane') : null));
   if (!p || p.hidden) return;
   const r = p.getBoundingClientRect();
-  p.style.height = Math.max(340, window.innerHeight - r.top - 14) + 'px';
+  const b = document.body;
+  const ph = b.classList.contains('has-player')
+    ? (b.classList.contains('has-lrc') ? 98 : 68) : 0;
+  p.style.height = Math.max(340, window.innerHeight - r.top - ph - 6) + 'px';
 }
 
 window.addEventListener('resize', () => { if (isPaneKind(state.kind)) fitPane(); });

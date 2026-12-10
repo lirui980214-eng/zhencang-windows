@@ -345,8 +345,8 @@ body:has(.modal:not([hidden])) { overflow: hidden; }
   border: 1px solid var(--line); border-radius: var(--radius);
   overflow: hidden; background: #101216;
 }
-/* 底部音乐播放条是 fixed 浮层：它在的时候把面板整体抬高，别让内嵌窗口盖住它 */
-body.has-player .panelBody { margin-bottom: 78px; }
+/* 底部音乐播放条是 fixed 浮层：满高板块的高度由 fitPane() 直接扣掉条高，
+   这里不要再留 margin，否则内嵌窗口下方会多出一条空白带 */
 .panelFrame { flex: 1; width: 100%; height: 100%; border: 0; background: #0d0f13; }
 .panelFrame[hidden] { display: none !important; }
 /* AI 站点 iframe 冷加载比较慢（扣子首页十几秒），先盖一层「正在打开」，页面 load 完就撤 */
@@ -495,20 +495,16 @@ body.has-player .panelBody { margin-bottom: 78px; }
 .pTime { font-size: 11.5px; color: var(--muted); min-width: 40px; text-align: center; font-variant-numeric: tabular-nums; }
 .pSeek { flex: 1 1 auto; min-width: 80px; accent-color: var(--accent); height: 4px; }
 .pVol { width: 74px; flex: 0 0 74px; accent-color: var(--accent); height: 4px; }
-body.has-player #grid { padding-bottom: 86px; }
-/* 有歌词行时播放条高 98px，页面底部让出空间 */
-body.has-player.has-lrc #grid { padding-bottom: 116px; }
+/* 底部常驻播放条高 68px，带歌词行 98px。素材网格在 document 里滚动，
+   末尾还有 40px 的哨兵条，所以只需要补「滚到底时最后一行压在条下面」那点差额：
+   68px 的条基础内边距就够，带歌词行时再多让 27px。留 8px 呼吸，滚到底不贴死 */
+body.has-player #grid { padding-bottom: 40px; }
+body.has-player.has-lrc #grid { padding-bottom: 67px; }
 /* 播放条在抽屉之上，抽屉底边要让出 68px，免得「保存 / 移出库」被压住 */
 body.has-player .drawer { bottom: 68px; }
 body.has-player.has-lrc .drawer { bottom: 98px; }
 body.has-player .lightbox { padding-bottom: 68px; }
 body.has-player.has-lrc .lightbox { padding-bottom: 98px; }
-/* 满高板块（清理三栏 / AI / 影视 iframe）不吃 #grid 那条补偿，
-   不加就把左栏底部和板块底部内容压在播放条下面 */
-body.has-player .panelPane { padding-bottom: 68px; }
-body.has-player.has-lrc .panelPane { padding-bottom: 98px; }
-body.has-player #cleanPane { padding-bottom: 68px; }
-body.has-player.has-lrc #cleanPane { padding-bottom: 98px; }
 
 /* ---- 在线找歌条（全部 / 音乐页签） ---- */
 .songBar {
