@@ -7,7 +7,7 @@ data_home/
 备份/
 logs/
 thumbnails/
-images/
+/images/
 
 # —— 数据库与授权/会话 ——
 gallery.db
