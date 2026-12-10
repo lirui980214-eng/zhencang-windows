@@ -1,25 +1,54 @@
-/* 帧藏助手 —— 右下角浮球 + 聊天面板。配色沿用主界面的变量，不自己另起一套。 */
-.zca-ball {
-  position: fixed; right: 22px; bottom: 112px; z-index: 1200;
-  width: 46px; height: 46px; border-radius: 50%;
-  display: flex; align-items: center; justify-content: center;
-  background: radial-gradient(circle at 35% 30%, #2a2f36, #15181c 70%);
-  border: 1px solid rgba(216, 165, 87, .55);
-  color: var(--accent); font-size: 20px; cursor: pointer;
-  box-shadow: 0 8px 22px rgba(0, 0, 0, .45);
-  transition: transform .15s ease, border-color .15s ease;
+/* 帧藏助手 —— 右下角桌宠 + 聊天面板。配色沿用主界面的变量，不自己另起一套。 */
+.zca-pet {
+  position: fixed; right: 16px; bottom: 14px; z-index: 1200;
+  width: 84px; height: 84px; cursor: pointer; user-select: none;
+  transition: transform .9s cubic-bezier(.34, 1.2, .5, 1), bottom .25s ease;
 }
-.zca-ball:hover { transform: translateY(-2px); border-color: var(--accent); }
-.zca-ball.on { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(216, 165, 87, .16), 0 8px 22px rgba(0,0,0,.45); }
+body.has-player .zca-pet { bottom: 74px; }
+body.has-player.has-lrc .zca-pet { bottom: 104px; }
+
+.zca-avatar {
+  width: 84px; height: 84px; border-radius: 50%; position: relative;
+  border: 1px solid rgba(216, 165, 87, .45);
+  background: radial-gradient(circle at 35% 30%, #2a2f36, #15181c 70%);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .45);
+  animation: zca-breathe 3.6s ease-in-out infinite;
+  transition: border-color .18s ease, box-shadow .18s ease;
+}
+.zca-pet:hover .zca-avatar { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(216, 165, 87, .16), 0 8px 22px rgba(0, 0, 0, .45); }
+.zca-pet.on .zca-avatar { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(216, 165, 87, .22), 0 8px 22px rgba(0, 0, 0, .45); }
+.zca-petImg { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }
+.zca-avatar.flip .zca-petImg { transform: scaleX(-1); }
+.zca-avatar.noimg .zca-petImg { display: none; }
+.zca-petTip {
+  position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+  color: var(--accent); font-size: 22px;
+}
+.zca-avatar.noimg .zca-petTip { display: flex; }
+.zca-avatar.emote { animation: zca-hop .62s ease; }
+
+@keyframes zca-breathe {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-3px) scale(1.015); }
+}
+@keyframes zca-hop {
+  0% { transform: translateY(0) scale(1); }
+  30% { transform: translateY(-9px) scale(1.05); }
+  55% { transform: translateY(0) scale(.97); }
+  75% { transform: translateY(-3px) scale(1.01); }
+  100% { transform: translateY(0) scale(1); }
+}
 
 .zca-panel {
-  position: fixed; right: 22px; bottom: 168px; z-index: 1201;
+  position: fixed; right: 16px; bottom: 98px; z-index: 1201;
   width: 384px; height: 528px; max-height: calc(100vh - 190px);
   display: flex; flex-direction: column;
   background: #15181c; border: 1px solid var(--line); border-radius: 14px;
   box-shadow: 0 18px 48px rgba(0, 0, 0, .55);
   overflow: hidden;
 }
+body.has-player .zca-panel { bottom: 158px; }
+body.has-player.has-lrc .zca-panel { bottom: 188px; }
 .zca-head {
   flex: none; display: flex; align-items: center; gap: 8px;
   padding: 11px 12px; border-bottom: 1px solid var(--line);

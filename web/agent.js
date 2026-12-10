@@ -9,7 +9,10 @@
   var ws = null, retryTimer = 0, busy = false;
 
   var el = {};
-  var state = { open: false, setting: false, cfg: null, emotion: 'neutral' };
+  var state = { open: false, setting: false, cfg: null, emotion: 'neutral', chatNodes: [] };
+
+  var PET_DIR = '/static/pet/';
+  var PET = { neutral: 'neutral', thinking: 'thinking', happy: 'happy', confused: 'confused', sad: 'sad' };
 
   /* ---------------- 构件 ---------------- */
   function h(tag, cls, html) {
@@ -20,8 +23,18 @@
   }
 
   function build() {
-    el.ball = h('button', 'zca-ball', '✦');
-    el.ball.title = '帧藏助手';
+    el.pet = h('div', 'zca-pet');
+    el.avatar = h('div', 'zca-avatar');
+    el.petImg = h('img', 'zca-petImg');
+    el.petImg.src = PET_DIR + 'neutral.png';
+    el.petImg.alt = '';
+    el.petImg.onerror = function () { el.avatar.classList.add('noimg'); };
+    el.petTip = h('div', 'zca-petTip', '✦');
+    el.avatar.appendChild(el.petImg);
+    el.avatar.appendChild(el.petTip);
+    el.pet.appendChild(el.avatar);
+    el.pet.title = '帧藏助手';
+
     el.panel = h('div', 'zca-panel');
     el.panel.hidden = true;
 
@@ -34,9 +47,8 @@
     wrap.appendChild(el.title); wrap.appendChild(el.sub);
     el.gear = h('button', 'zca-ico', '⚙');
     el.gear.title = '设置 AI 服务';
-    el.close = h('button', 'zca-ico', '×');
     head.appendChild(el.dot); head.appendChild(wrap);
-    head.appendChild(el.gear); head.appendChild(el.close);
+    head.appendChild(el.gear);
 
     el.body = h('div', 'zca-body');
     el.foot = h('div', 'zca-foot');
@@ -49,11 +61,10 @@
     el.panel.appendChild(head);
     el.panel.appendChild(el.body);
     el.panel.appendChild(el.foot);
-    document.body.appendChild(el.ball);
+    document.body.appendChild(el.pet);
     document.body.appendChild(el.panel);
 
-    el.ball.onclick = toggle;
-    el.close.onclick = function () { toggle(false); };
+    el.pet.onclick = function () { toggle(); };
     el.gear.onclick = function () { state.setting ? showChat() : showSetting(); };
     el.send.onclick = send;
     el.input.addEventListener('keydown', function (e) {
@@ -64,8 +75,9 @@
   function toggle(force) {
     state.open = force === undefined ? !state.open : !!force;
     el.panel.hidden = !state.open;
-    el.ball.classList.toggle('on', state.open);
+    el.pet.classList.toggle('on', state.open);
     if (state.open) {
+      el.pet.style.transform = '';
       if (state.setting || !state.cfg || !state.cfg.has_key) showSetting();
       else showChat();
       setTimeout(function () { el.input.focus(); }, 60);
@@ -97,13 +109,29 @@
   function setEmotion(e) {
     state.emotion = e || 'neutral';
     el.dot.className = 'zca-dot ' + (state.emotion === 'neutral' ? '' : state.emotion);
+    var k = PET[state.emotion] ? state.emotion : 'neutral';
+    if (el.petImg && el.petImg.dataset.k !== k) {
+      el.petImg.dataset.k = k;
+      el.petImg.src = PET_DIR + k + '.png';
+    }
+    el.avatar.classList.add('emote');
+    setTimeout(function () { el.avatar.classList.remove('emote'); }, 900);
+  }
+  /* 不用它的时候自己溜达：面板收起才走动，展开就归位 */
+  function wander() {
+    if (state.open || !el.pet) return;
+    var x = Math.round(Math.random() * 40 - 20);
+    var y = Math.round(Math.random() * 20 - 10);
+    el.pet.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+    el.avatar.classList.toggle('flip', x < -6);
   }
 
   /* ---------------- 设置态 ---------------- */
   function showSetting() {
     state.setting = true;
     el.foot.hidden = true;
-    el.body.innerHTML = '';
+    state.chatNodes = [];                       // 设置页只是叠加，原对话先摘下来存着
+    while (el.body.firstChild) state.chatNodes.push(el.body.removeChild(el.body.firstChild));
     var box = h('div', 'zca-set');
 
     var mk = function (text, node) {
@@ -128,6 +156,9 @@
     var row = h('div', 'zca-row'); row.appendChild(testBtn); row.appendChild(saveBtn);
     box.appendChild(row);
     box.appendChild(note);
+    var backBtn = h('button', 'zca-btn', '← 返回对话');
+    backBtn.onclick = showChat;
+    box.appendChild(backBtn);
     el.body.appendChild(box);
 
     var cfg = state.cfg || {};
@@ -165,6 +196,12 @@
     state.setting = false;
     el.foot.hidden = false;
     el.body.innerHTML = '';
+    if (state.chatNodes.length) {                // 从设置页回来，原来的对话原样放回去
+      state.chatNodes.forEach(function (n) { el.body.appendChild(n); });
+      state.chatNodes = [];
+      el.body.scrollTop = el.body.scrollHeight;
+      return;
+    }
     if (!state.cfg || !state.cfg.has_key) {
       el.body.appendChild(h('div', 'zca-hint',
         '还没有配 API Key。<br>点右上角 ⚙ 填自己的 DeepSeek 或方舟 Key，<br>只存本机，不上传。'));
@@ -261,10 +298,33 @@
     reload();
   }
 
+  /* 「打开」要真打开：先切到它所在的板块，等网格重建，再点卡片；链接再把网页拉起来 */
   function doOpen(id) {
-    var card = document.querySelector('#grid .card[data-id="' + id + '"]');
-    if (card) { card.click(); return; }
-    if (typeof window.playItem === 'function') window.playItem(id);
+    var openCard = function () {
+      var card = document.querySelector('#grid .card[data-id="' + id + '"]');
+      if (card) card.click();
+    };
+    fetch('/api/item/' + id, { credentials: 'same-origin' })
+      .then(function (r) { return r.json(); })
+      .then(function (it) {
+        if (!it || !it.id) { openCard(); return; }
+        var tab = document.querySelector('#kindTabs .kindtab[data-kind="' + it.kind + '"]');
+        var switched = !!(tab && !tab.classList.contains('on'));
+        if (switched) {
+          tab.click();
+          setTimeout(openCard, 1200);
+        } else {
+          openCard();
+        }
+        if (it.kind === 'link' && it.path) {
+          setTimeout(function () {
+            var sel = document.getElementById('linkOpenWith');
+            if (typeof window.openUrlIn === 'function') window.openUrlIn(it.path, sel ? sel.value : '');
+            else window.open(it.path, '_blank');
+          }, switched ? 1900 : 450);
+        }
+      })
+      .catch(function () { openCard(); });
   }
 
   function doPlaylist(pid) {
@@ -367,7 +427,7 @@
   }
 
   function setConnected(on) {
-    el.ball.style.borderColor = on ? 'rgba(216,165,87,.55)' : '#5a3a36';
+    el.avatar.style.borderColor = on ? 'rgba(216,165,87,.55)' : '#5a3a36';
     el.dot.style.opacity = on ? '' : '.5';
   }
 
@@ -390,6 +450,8 @@
     build();
     loadCfg().then(function () { setEmotion('neutral'); }).catch(function () {});
     connect();
+    setInterval(wander, 7000);            // 没人理它的时候自己在角上挪两步
+    setTimeout(wander, 2500);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
