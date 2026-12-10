@@ -251,3 +251,8 @@ def run(name: str, args: dict) -> dict:
         return fn(**(args or {}))
     except TypeError:
         return {"summary": "参数不对：%s" % name, "count": 0, "text": "", "error": True}
+
+# 分组工具：九个板块的动作收在里面，SCHEMAS / RUNNERS 在这里合并
+from .groups import SCHEMAS as _G_SCHEMAS, RUNNERS as _G_RUNNERS  # noqa: E402
+SCHEMAS = SCHEMAS + _G_SCHEMAS
+RUNNERS.update(_G_RUNNERS)

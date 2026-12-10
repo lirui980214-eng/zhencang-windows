@@ -178,10 +178,98 @@
   function runUi(ui) {
     (ui || []).forEach(function (a) {
       if (!a) return;
-      if (a.action === 'focus') doFocus(a.kind, a.ids || []);
-      else if (a.action === 'play') doPlay(a.id);
-      else if (a.action === 'refresh') doRefresh(a.ids || []);
+      var act = a.action;
+      if (act === 'focus') doFocus(a.kind, a.ids || []);
+      else if (act === 'play') doPlay(a.id);
+      else if (act === 'refresh') doRefresh(a.ids || []);
+      else if (act === 'switch_kind') doKind(a.kind);
+      else if (act === 'search') doSearch(a.q);
+      else if (act === 'filter') doFilter(a);
+      else if (act === 'sort') doSort(a.value);
+      else if (act === 'clear_filter') doClear();
+      else if (act === 'open') doOpen(a.id);
+      else if (act === 'pause') click('#pToggle');
+      else if (act === 'next') click('#pNext');
+      else if (act === 'prev') click('#pPrev');
+      else if (act === 'seek') setRange('#pSeek', a.sec);
+      else if (act === 'volume') setRange('#pVol', a.level);
+      else if (act === 'playlist_play') doPlaylist(a.pid);
+      else if (act === 'playlist_open') click('#pFav');
     });
+  }
+
+  function click(sel) {
+    var n = document.querySelector(sel);
+    if (n) n.click();
+  }
+
+  function setRange(sel, v) {
+    var n = document.querySelector(sel);
+    if (!n) return;
+    n.value = v;
+    n.dispatchEvent(new Event('input', { bubbles: true }));
+    n.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  function doKind(kind) {
+    var tab = document.querySelector('#kindTabs .kindtab[data-kind="' + kind + '"]');
+    if (tab) tab.click();
+  }
+
+  function reload() {
+    if (typeof window.loadItems === 'function') window.loadItems(true);
+  }
+
+  function doSearch(q) {
+    var box = document.getElementById('q');
+    if (!box) return;
+    box.value = q || '';
+    box.dispatchEvent(new Event('input', { bubbles: true }));   // 走界面原本的 debounce 搜索
+  }
+
+  function doFilter(a) {
+    var esc2 = function (s) { return String(s).replace(/["\\]/g, '\\$&'); };
+    var hit = false;
+    if (a.type) {
+      var c = document.querySelector('#typeChips .chip[data-type="' + esc2(a.type) + '"]');
+      if (c) { c.click(); hit = true; }
+    }
+    if (a.tag) {
+      var t = document.querySelector('.tagchip[data-tag="' + esc2(a.tag) + '"]');
+      if (t) { t.click(); hit = true; }
+      else { try { state.tag = a.tag; } catch (e) {} reload(); hit = true; }
+    }
+    if (a.project) { doSearch(a.project); hit = true; }
+    if (!hit) reload();
+  }
+
+  function doSort(v) {
+    var sel = document.getElementById('sortSel');
+    if (!sel) return;
+    sel.value = v;
+    sel.dispatchEvent(new Event('change', { bubbles: true }));  // 让 app.js 自己写 state 并重排
+  }
+
+  function doClear() {
+    var box = document.getElementById('q');
+    if (box) { box.value = ''; box.dispatchEvent(new Event('input', { bubbles: true })); }
+    var all = document.querySelector('#typeChips .chip[data-type=""]');
+    if (all) all.click();
+    try { state.tag = ''; } catch (e) {}
+    var on = document.querySelector('.tagchip.on');
+    if (on) on.click();
+    reload();
+  }
+
+  function doOpen(id) {
+    var card = document.querySelector('#grid .card[data-id="' + id + '"]');
+    if (card) { card.click(); return; }
+    if (typeof window.playItem === 'function') window.playItem(id);
+  }
+
+  function doPlaylist(pid) {
+    if (typeof window.loadPlItems === 'function' && pid) window.loadPlItems(pid);
+    setTimeout(function () { click('#plPlayAll'); }, 500);
   }
 
   function doFocus(kind, ids) {

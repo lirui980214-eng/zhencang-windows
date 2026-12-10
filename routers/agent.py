@@ -9,7 +9,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from zc_core import *  # noqa: F401,F403
 
-from agent import core, llm
+from agent import api, core, llm
 from agent import secrets as store
 from agent import tools as toolkit
 
@@ -51,6 +51,7 @@ def agent_test(body: dict):
 @router.websocket("/ws/agent")
 async def ws_agent(ws: WebSocket):
     await ws.accept()
+    api.set_cookie(ws.headers.get("cookie", ""))     # 多用户模式下把会话带进内部 API 调用
     try:
         while True:
             msg = await ws.receive_json()
