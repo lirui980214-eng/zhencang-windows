@@ -40,15 +40,15 @@ body.has-player.has-lrc .zca-pet { bottom: 104px; }
 }
 
 .zca-panel {
-  position: fixed; right: 16px; bottom: 98px; z-index: 1201;
+  position: fixed; right: 16px; bottom: 108px; z-index: 1201;
   width: 384px; height: 528px; max-height: calc(100vh - 190px);
   display: flex; flex-direction: column;
   background: #15181c; border: 1px solid var(--line); border-radius: 14px;
   box-shadow: 0 18px 48px rgba(0, 0, 0, .55);
   overflow: hidden;
 }
-body.has-player .zca-panel { bottom: 158px; }
-body.has-player.has-lrc .zca-panel { bottom: 188px; }
+body.has-player .zca-panel { bottom: 168px; }
+body.has-player.has-lrc .zca-panel { bottom: 198px; }
 .zca-head {
   flex: none; display: flex; align-items: center; gap: 8px;
   padding: 11px 12px; border-bottom: 1px solid var(--line);

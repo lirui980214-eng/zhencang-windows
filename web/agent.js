@@ -442,6 +442,7 @@
     bubble(text, true);
     el.input.value = '';
     el.sub.textContent = '想一下…';
+    setEmotion('thinking');
     ws.send(JSON.stringify({ type: 'chat', text: text }));
   }
 
