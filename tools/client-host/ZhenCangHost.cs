@@ -470,7 +470,7 @@ namespace ZhenCangHost
                     if (!Directory.Exists(dir)) { Log("pet: 找不到立绘目录，跳过"); return; }
                 }
                 _pet = new PetForm(dir, Path.Combine(_root, "data_home", "data", "pet_avatar.png"),
-                                   OpenAgentPanel, delegate { Close(); }, Log);
+                                   OpenAgentPanel, delegate { Close(); }, Log, OpenPetChat);
                 _pet.Show();
                 _pet.BringToFront();
                 Log("pet ready");
@@ -490,6 +490,20 @@ namespace ZhenCangHost
                     _web.CoreWebView2.ExecuteScriptAsync("window.__zcOpenAgent&&window.__zcOpenAgent()");
             }
             catch (Exception ex) { Log("pet open: " + ex.Message); }
+        }
+
+        /// 双击桌宠 → 直接把面板摊开在「和它聊聊」那一页
+        private void OpenPetChat()
+        {
+            try
+            {
+                if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+                Show();
+                Activate();
+                if (_web != null && _web.CoreWebView2 != null)
+                    _web.CoreWebView2.ExecuteScriptAsync("window.__zcOpenAgent&&window.__zcOpenAgent('pet')");
+            }
+            catch (Exception ex) { Log("pet chat: " + ex.Message); }
         }
 
         private void SetPetState(string mode, string emotion)

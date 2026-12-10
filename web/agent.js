@@ -661,8 +661,11 @@
     loadCfg().then(function () { setEmotion('neutral'); }).catch(function () {});
     connect();
     connectPet();        // 桌宠自己的脑子一直在线，它闲着才有得想
-    // 桌面桌宠点一下就从外面把面板叫出来
-    window.__zcOpenAgent = function () { toggle(true); };
+    // 桌面桌宠点一下就从外面把面板叫出来；双击它就直接开到「和它聊聊」
+    window.__zcOpenAgent = function (tab) {
+      toggle(true);
+      if (tab === 'pet' && !state.setting) switchTab('pet');
+    };
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

@@ -72,6 +72,7 @@ namespace ZhenCangHost
         private readonly string _customPath;
         private readonly Action _onOpen;
         private readonly Action _onQuit;
+        private readonly Action _onChat;
         private readonly Action<string> _log;
         private readonly Dictionary<string, Image> _sprites = new Dictionary<string, Image>();
         private readonly Timer _frame = new Timer();
@@ -107,12 +108,14 @@ namespace ZhenCangHost
         private bool _frameDumped;
         private int _paintFails;
 
-        public PetForm(string petDir, string customPath, Action onOpen, Action onQuit, Action<string> log)
+        public PetForm(string petDir, string customPath, Action onOpen, Action onQuit, Action<string> log,
+                       Action onChat = null)
         {
             _dir = petDir;
             _customPath = customPath;
             _onOpen = onOpen;
             _onQuit = onQuit;
+            _onChat = onChat;
             _log = log;
 
             FormBorderStyle = FormBorderStyle.None;
@@ -539,12 +542,19 @@ namespace ZhenCangHost
         {
             base.OnDoubleClick(e);
             _waveUntil = _clock.ElapsedMilliseconds + 1200;
-            if (_onOpen != null) _onOpen();
+            if (_onChat != null) _onChat();
+            else if (_onOpen != null) _onOpen();
         }
 
         private void ShowMenu()
         {
             ContextMenuStrip menu = new ContextMenuStrip();
+            menu.Items.Add("和它聊聊", null, delegate
+            {
+                _waveUntil = _clock.ElapsedMilliseconds + 1200;
+                if (_onChat != null) _onChat();
+                else if (_onOpen != null) _onOpen();
+            });
             menu.Items.Add("打开帧藏助手", null, delegate
             {
                 if (_mode != 3) _mode = 0;
