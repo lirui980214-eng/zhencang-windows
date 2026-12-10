@@ -503,6 +503,12 @@ body.has-player .drawer { bottom: 68px; }
 body.has-player.has-lrc .drawer { bottom: 98px; }
 body.has-player .lightbox { padding-bottom: 68px; }
 body.has-player.has-lrc .lightbox { padding-bottom: 98px; }
+/* 满高板块（清理三栏 / AI / 影视 iframe）不吃 #grid 那条补偿，
+   不加就把左栏底部和板块底部内容压在播放条下面 */
+body.has-player .panelPane { padding-bottom: 68px; }
+body.has-player.has-lrc .panelPane { padding-bottom: 98px; }
+body.has-player #cleanPane { padding-bottom: 68px; }
+body.has-player.has-lrc #cleanPane { padding-bottom: 98px; }
 
 /* ---- 在线找歌条（全部 / 音乐页签） ---- */
 .songBar {
