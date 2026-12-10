@@ -1,0 +1,86 @@
+/* 帧藏助手 —— 右下角浮球 + 聊天面板。配色沿用主界面的变量，不自己另起一套。 */
+.zca-ball {
+  position: fixed; right: 22px; bottom: 112px; z-index: 1200;
+  width: 46px; height: 46px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(circle at 35% 30%, #2a2f36, #15181c 70%);
+  border: 1px solid rgba(216, 165, 87, .55);
+  color: var(--accent); font-size: 20px; cursor: pointer;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .45);
+  transition: transform .15s ease, border-color .15s ease;
+}
+.zca-ball:hover { transform: translateY(-2px); border-color: var(--accent); }
+.zca-ball.on { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(216, 165, 87, .16), 0 8px 22px rgba(0,0,0,.45); }
+
+.zca-panel {
+  position: fixed; right: 22px; bottom: 168px; z-index: 1201;
+  width: 384px; height: 528px; max-height: calc(100vh - 190px);
+  display: flex; flex-direction: column;
+  background: #15181c; border: 1px solid var(--line); border-radius: 14px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, .55);
+  overflow: hidden;
+}
+.zca-head {
+  flex: none; display: flex; align-items: center; gap: 8px;
+  padding: 11px 12px; border-bottom: 1px solid var(--line);
+  background: rgba(14, 16, 19, .98);
+}
+.zca-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+.zca-dot.happy { background: #7bc47f; }
+.zca-dot.confused { background: #d8a557; }
+.zca-dot.sad { background: #c4574f; }
+.zca-title { font-size: 13px; font-weight: 600; letter-spacing: .04em; }
+.zca-sub { font-size: 11px; color: var(--muted); }
+.zca-ico {
+  margin-left: auto; width: 26px; height: 26px; border-radius: 7px;
+  border: 1px solid var(--line); background: transparent; color: var(--muted);
+  cursor: pointer; font-size: 13px; line-height: 1;
+}
+.zca-ico:hover { color: var(--text); border-color: var(--accent-dim); }
+
+.zca-body { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 9px; }
+.zca-msg { display: flex; flex-direction: column; gap: 4px; max-width: 88%; }
+.zca-msg.me { align-self: flex-end; align-items: flex-end; }
+.zca-bubble {
+  padding: 8px 11px; border-radius: 10px; font-size: 13px; line-height: 1.55;
+  background: #1d2228; color: var(--text); white-space: pre-wrap; word-break: break-word;
+}
+.zca-msg.me .zca-bubble { background: #3a3020; color: #f0e3cd; }
+.zca-tool {
+  font-size: 11px; color: var(--muted); padding-left: 3px;
+  display: flex; gap: 6px; align-items: center;
+}
+.zca-tool b { color: var(--accent); font-weight: 500; }
+.zca-hint { font-size: 12px; color: var(--muted); text-align: center; padding: 18px 10px; line-height: 1.7; }
+
+.zca-foot { flex: none; padding: 9px 10px; border-top: 1px solid var(--line); display: flex; gap: 7px; }
+.zca-in {
+  flex: 1; resize: none; height: 38px; max-height: 96px;
+  background: #0f1216; border: 1px solid var(--line); border-radius: 9px;
+  color: var(--text); font-size: 13px; line-height: 1.4; padding: 9px 10px; outline: none;
+}
+.zca-in:focus { border-color: var(--accent-dim); }
+.zca-send {
+  flex: none; width: 60px; border-radius: 9px; border: 1px solid rgba(216,165,87,.5);
+  background: #2a2419; color: var(--accent); font-size: 13px; cursor: pointer;
+}
+.zca-send:disabled { opacity: .45; cursor: default; }
+
+/* 设置态 */
+.zca-set { padding: 14px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; }
+.zca-set label { font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 5px; }
+.zca-set input, .zca-set select {
+  background: #0f1216; border: 1px solid var(--line); border-radius: 8px;
+  color: var(--text); font-size: 13px; padding: 8px 10px; outline: none;
+}
+.zca-set input:focus, .zca-set select:focus { border-color: var(--accent-dim); }
+.zca-row { display: flex; gap: 8px; }
+.zca-row > * { flex: 1; }
+.zca-btn {
+  padding: 9px 12px; border-radius: 8px; border: 1px solid var(--line);
+  background: transparent; color: var(--text); font-size: 13px; cursor: pointer;
+}
+.zca-btn.pri { border-color: rgba(216,165,87,.55); background: #2a2419; color: var(--accent); }
+.zca-note { font-size: 12px; color: var(--muted); line-height: 1.6; }
+.zca-note.bad { color: #d98a80; }
+.zca-note.ok { color: #7bc47f; }
