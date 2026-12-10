@@ -11,10 +11,7 @@
   var el = {};
   var state = { open: false, setting: false, cfg: null, emotion: 'neutral', chatNodes: [] };
 
-  var PET_DIR = '/static/pet/';
-  var PET = { neutral: 'neutral', thinking: 'thinking', happy: 'happy', confused: 'confused', sad: 'sad' };
-
-  /* ---------------- 构件 ---------------- */
+  var PET = { neutral: 'neutral', thinking: 'thinking', happy: 'happy', confused: 'confused', sad: 'sad' };  /* ---------------- 构件 ---------------- */
   function h(tag, cls, html) {
     var n = document.createElement(tag);
     if (cls) n.className = cls;
@@ -23,16 +20,9 @@
   }
 
   function build() {
-    el.pet = h('div', 'zca-pet');
-    el.avatar = h('div', 'zca-avatar');
-    el.petImg = h('img', 'zca-petImg');
-    el.petImg.src = PET_DIR + 'neutral.png';
-    el.petImg.alt = '';
-    el.petImg.onerror = function () { el.avatar.classList.add('noimg'); };
-    el.petTip = h('div', 'zca-petTip', '✦');
-    el.avatar.appendChild(el.petImg);
-    el.avatar.appendChild(el.petTip);
-    el.pet.appendChild(el.avatar);
+    el.pet = h('div', 'zca-fab');
+    el.ball = h('div', 'zca-fabBall', '✦');
+    el.pet.appendChild(el.ball);
     el.pet.title = '帧藏助手';
 
     el.panel = h('div', 'zca-panel');
@@ -76,13 +66,21 @@
     state.open = force === undefined ? !state.open : !!force;
     el.panel.hidden = !state.open;
     el.pet.classList.toggle('on', state.open);
-    el.pet.classList.toggle('busy', state.open);   // 干活时就原地踏步，空闲才自己溜达
+    petState(state.open ? 'busy' : 'idle', state.emotion);   // 用助手时桌面小人进入干活状态
     if (state.open) {
-      el.pet.style.transform = '';
       if (state.setting || !state.cfg || !state.cfg.has_key) showSetting();
       else showChat();
       setTimeout(function () { el.input.focus(); }, 60);
     }
+  }
+
+  /* 把"在干活 / 闲下来了"告诉客户端宿主的桌面小人（浏览器里跑时没有这个对象，直接忽略） */
+  function petState(mode, emotion) {
+    try {
+      var host = window.chrome && window.chrome.webview && window.chrome.webview.hostObjects
+        && window.chrome.webview.hostObjects.zcHost;
+      if (host && host.PetState) host.PetState(mode, emotion || 'neutral');
+    } catch (e) { }
   }
 
   /* ---------------- 消息渲染 ---------------- */
@@ -111,27 +109,8 @@
     state.emotion = e || 'neutral';
     el.dot.className = 'zca-dot ' + (state.emotion === 'neutral' ? '' : state.emotion);
     var k = PET[state.emotion] ? state.emotion : 'neutral';
-    if (el.petImg && el.petImg.dataset.k !== k) {
-      el.petImg.dataset.k = k;
-      el.petImg.src = PET_DIR + k + '.png';
-    }
-  }
-
-  /* 不用它的时候自己溜达：面板收起才走动，展开就归位、原地踏步 */
-  var walkTimer = 0;
-  function wander() {
-    if (state.open || !el.pet) return;
-    var x = Math.round(Math.random() * 130 - 80);
-    el.pet.style.transform = 'translateX(' + x + 'px)';
-    el.pet.classList.remove('walk');
-    void el.pet.offsetWidth;                 // 重启动画，不然连走两步没反应
-    el.pet.classList.add('walk');
-    clearTimeout(walkTimer);
-    walkTimer = setTimeout(function () { el.pet.classList.remove('walk'); }, 950);
-  }
-
-  function scheduleWander() {
-    setTimeout(function () { wander(); scheduleWander(); }, 5000 + Math.random() * 6000);
+    el.pet.className = 'zca-fab' + (state.open ? ' on' : '') + (k === 'neutral' ? '' : ' ' + k);
+    petState(state.open ? 'busy' : 'idle', k);
   }
 
   /* ---------------- 设置态 ---------------- */
@@ -498,8 +477,8 @@
     build();
     loadCfg().then(function () { setEmotion('neutral'); }).catch(function () {});
     connect();
-    scheduleWander();                    // 没人理它的时候自己在角上走两步
-    setTimeout(wander, 3000);
+    // 桌面桌宠点一下就从外面把面板叫出来
+    window.__zcOpenAgent = function () { toggle(true); };
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

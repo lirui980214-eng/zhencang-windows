@@ -1,55 +1,41 @@
 /* 帧藏助手 —— 右下角桌宠小人人 + 聊天面板。配色沿用主界面的变量，不自己另起一套。 */
-.zca-pet {
-  position: fixed; right: 10px; bottom: 2px; z-index: 1200;
-  width: 150px; height: 200px; cursor: pointer; user-select: none;
-  transition: transform 1.15s cubic-bezier(.33, 1, .5, 1), bottom .25s ease;
+/* 帧藏助手 —— 右下角金色 ✦ 浮球入口 + 聊天面板。
+   桌面上的小人由客户端宿主单独养（独立窗口），这里只保留这个入口球。 */
+.zca-fab {
+  position: fixed; right: 12px; bottom: 12px; z-index: 1200;
+  width: 52px; height: 52px; cursor: pointer; user-select: none;
+  transition: bottom .25s ease;
 }
-body.has-player .zca-pet { bottom: 70px; }
-body.has-player.has-lrc .zca-pet { bottom: 100px; }
-
-.zca-avatar { width: 100%; height: 100%; position: relative; }
-.zca-petImg {
-  width: 100%; height: 100%; display: block; object-fit: contain;
-  filter: drop-shadow(0 12px 20px rgba(0, 0, 0, .5));
-  transform-origin: 50% 92%;                 /* 以脚底为轴，走动时上身摆 */
-  transition: filter .18s ease;
+body.has-player .zca-fab { bottom: 78px; }
+body.has-player.has-lrc .zca-fab { bottom: 108px; }
+.zca-fabBall {
+  width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
+  border-radius: 50%; font-size: 22px; color: var(--accent);
+  background: radial-gradient(circle at 32% 26%, #2b2f36, #14161a 72%);
+  border: 1px solid rgba(216, 165, 87, .55);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .55), inset 0 0 12px rgba(216, 165, 87, .18);
+  transition: box-shadow .2s ease, transform .2s ease, border-color .2s ease;
 }
-.zca-pet:hover .zca-petImg { filter: drop-shadow(0 0 12px rgba(216, 165, 87, .45)) drop-shadow(0 12px 20px rgba(0, 0, 0, .5)); }
-.zca-avatar.noimg .zca-petImg { display: none; }
-.zca-petTip {
-  position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
-  color: var(--accent); font-size: 22px;
+.zca-fab:hover .zca-fabBall {
+  border-color: rgba(216, 165, 87, .9);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .6), 0 0 16px rgba(216, 165, 87, .35);
 }
-.zca-avatar.noimg .zca-petTip { display: flex; }
-
-/* 自己溜达：上身带一点摆动，像小碎步挪过去 */
-.zca-pet.walk .zca-petImg { animation: zca-walk .9s ease-in-out; }
-/* 干活的时候：原地不停踏步 */
-.zca-pet.busy .zca-petImg { animation: zca-step .72s ease-in-out infinite; }
-
-@keyframes zca-walk {
-  0% { transform: translateY(0) rotate(0); }
-  22% { transform: translateY(-6px) rotate(-2.6deg); }
-  50% { transform: translateY(0) rotate(0); }
-  78% { transform: translateY(-6px) rotate(2.6deg); }
-  100% { transform: translateY(0) rotate(0); }
-}
-@keyframes zca-step {
-  0%, 100% { transform: translateY(0) rotate(0); }
-  30% { transform: translateY(-5px) rotate(-1.2deg); }
-  65% { transform: translateY(0) rotate(1.2deg); }
-}
+.zca-fab.on .zca-fabBall { border-color: var(--accent); box-shadow: 0 0 18px rgba(216, 165, 87, .5); }
+.zca-fab.thinking .zca-fabBall { animation: zca-think 1.4s ease-in-out infinite; }
+.zca-fab.happy .zca-fabBall { border-color: #6ddc9a; color: #6ddc9a; }
+.zca-fab.sad .zca-fabBall, .zca-fab.confused .zca-fabBall { border-color: #c86b6b; color: #c86b6b; }
+@keyframes zca-think { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.07); } }
 
 .zca-panel {
-  position: fixed; right: 10px; bottom: 208px; z-index: 1201;
+  position: fixed; right: 10px; bottom: 76px; z-index: 1201;
   width: 384px; height: 528px; max-height: calc(100vh - 190px);
   display: flex; flex-direction: column;
   background: #15181c; border: 1px solid var(--line); border-radius: 14px;
   box-shadow: 0 18px 48px rgba(0, 0, 0, .55);
   overflow: hidden;
 }
-body.has-player .zca-panel { bottom: 276px; }
-body.has-player.has-lrc .zca-panel { bottom: 306px; }
+body.has-player .zca-panel { bottom: 152px; }
+body.has-player.has-lrc .zca-panel { bottom: 182px; }
 .zca-head {
   flex: none; display: flex; align-items: center; gap: 8px;
   padding: 11px 12px; border-bottom: 1px solid var(--line);

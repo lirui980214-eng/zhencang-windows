@@ -154,6 +154,12 @@ namespace ZhenCangHost
             if (_form.InvokeRequired) { _form.BeginInvoke(new Action(AppReady)); return; }
             _form.PageReady();
         }
+        // 助手的对话状态同步给桌面桌宠：干活时踏步 + 思考脸，答完回到站立
+        public void PetState(string mode, string emotion)
+        {
+            if (_form.InvokeRequired) { _form.BeginInvoke(new Action<string, string>(PetState), mode, emotion); return; }
+            _form.PetStateFromPage(mode, emotion);
+        }
     }
 
     public sealed class MainForm : Form
@@ -220,6 +226,8 @@ namespace ZhenCangHost
         private Process _node;
         private bool _nodeStarted;
         private bool _closing;
+        // 桌面桌宠：独立的分层窗口，不挂在主窗口上，主窗口最小化它也照走
+        private PetForm _pet;
         private int _port;
         private int _geometryTick;
         // 登录用的独立内核环境（主界面与登录链路共用同一个 profile，cookie 才共享）
@@ -427,10 +435,52 @@ namespace ZhenCangHost
             if (!await serverReady) throw new Exception("本地服务没有就绪，请查看日志");
             core.Navigate(AppUrl());
             PublishGeometry();
+            StartPet();
             // 多音源在后台继续就绪，不挡着主界面打开
             WaitSources(nodeAlive);
             Log("native window ready");
         }
+
+        private void StartPet()
+        {
+            try
+            {
+                if (_pet != null) { _pet.Show(); return; }
+                string dir = Path.Combine(_root, "_internal", "web", "pet");
+                if (!Directory.Exists(dir))
+                {
+                    dir = Path.Combine(_root, "web", "pet");   // 源码运行时直接读仓库里的图
+                    if (!Directory.Exists(dir)) { Log("pet: 找不到立绘目录，跳过"); return; }
+                }
+                _pet = new PetForm(dir, OpenAgentPanel, delegate { Close(); }, Log);
+                _pet.Show();
+                _pet.BringToFront();
+                Log("pet ready");
+            }
+            catch (Exception ex) { Log("pet fail: " + ex.Message); }
+        }
+
+        /// 点桌宠 → 把帧藏叫出来并展开助手面板（主窗口最小化也拉回来）
+        private void OpenAgentPanel()
+        {
+            try
+            {
+                if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+                Show();
+                Activate();
+                if (_web != null && _web.CoreWebView2 != null)
+                    _web.CoreWebView2.ExecuteScriptAsync("window.__zcOpenAgent&&window.__zcOpenAgent()");
+            }
+            catch (Exception ex) { Log("pet open: " + ex.Message); }
+        }
+
+        private void SetPetState(string mode, string emotion)
+        {
+            if (_pet == null || _pet.IsDisposed) return;
+            _pet.SetPetState(mode, emotion);
+        }
+        // 给 HostBridge 用的公开入口（前端 chrome.webview.hostObjects.zcHost 调）
+        public void PetStateFromPage(string mode, string emotion) { SetPetState(mode, emotion); }
 
         private async Task WaitSources(bool nodeAlive)
         {
@@ -1081,6 +1131,11 @@ namespace ZhenCangHost
         {
             if (_closing) return;
             _closing = true;
+            if (_pet != null && !_pet.IsDisposed)
+            {
+                try { _pet.Close(); _pet.Dispose(); } catch (Exception) { }
+                _pet = null;
+            }
             if (_loginWatch != null) _loginWatch.Stop();
             HideLoginMask();
             _geometryTimer.Stop();
