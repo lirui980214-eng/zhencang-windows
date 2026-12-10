@@ -232,7 +232,47 @@
       else if (act === 'volume') setRange('#pVol', a.level);
       else if (act === 'playlist_play') doPlaylist(a.pid);
       else if (act === 'playlist_open') click('#pFav');
+      else if (act === 'song_search') doSongSearch(a.q);
+      else if (act === 'video_parse') doVideoParse(a.url);
     });
+  }
+
+  function kindOn(kind) {
+    var tab = document.querySelector('#kindTabs .kindtab[data-kind="' + kind + '"]');
+    return !!(tab && tab.classList.contains('on'));
+  }
+
+  /* 音乐页签的“在线搜歌”：切过去、填关键词、按搜索，让结果真出现在界面上 */
+  function doSongSearch(q) {
+    var go = function () {
+      var box = document.getElementById('songInput');
+      if (!box) return;
+      box.value = q || '';
+      var btn = document.getElementById('songSearchBtn');
+      if (btn) btn.click();
+    };
+    if (kindOn('audio')) { go(); return; }
+    var tab = document.querySelector('#kindTabs .kindtab[data-kind="audio"]');
+    if (tab) tab.click();
+    setTimeout(go, 900);                     // 等网格重建、搜索条出来
+  }
+
+  /* 视频页签的“粘贴链接解析”：切过去、填链接、按解析 */
+  function doVideoParse(url) {
+    var raw = String(url || '');
+    var hit = raw.match(/https?:\/\/[^\s"'<>，。；、）)】]+/);
+    var clean = hit ? hit[0] : raw.trim();
+    var go = function () {
+      var box = document.getElementById('vidInput');
+      if (!box) return;
+      box.value = clean;
+      var btn = document.getElementById('vidProbeBtn');
+      if (btn) btn.click();
+    };
+    if (kindOn('video')) { go(); return; }
+    var tab = document.querySelector('#kindTabs .kindtab[data-kind="video"]');
+    if (tab) tab.click();
+    setTimeout(go, 900);
   }
 
   function click(sel) {

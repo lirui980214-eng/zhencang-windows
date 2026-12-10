@@ -33,7 +33,7 @@ PUB_B64 = "nh/1ER6BOBGIsBOpS2v1Yf43Hy9uYncqfsfK6q581nk="
 # 出包前把这个号往上抬一位，客户端就靠它跟授权中心比对"该不该升级"。
 # 注意：这里必须和 tools\ZhenCang.iss 里的 MyAppVersion 保持一致，
 # 否则界面显示的版本号会和安装包对不上（1.0.3 / 1.0.5 那次就是这么错的）。
-APP_VERSION = "1.0.50"
+APP_VERSION = "1.0.51"
 
 # 授权中心地址。留空 = 完全离线、不上报（也就看不见客户）；部署好之后填进来重新打包。
 # 账号中心默认地址（客户端登录页可改，写进 center_url.txt 优先）。

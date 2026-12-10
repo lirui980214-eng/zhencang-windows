@@ -229,16 +229,17 @@ SCHEMAS = [
         "type": "function",
         "function": {
             "name": "ui",
-            "description": "操作界面本身：切板块、填搜索框、按标签/用途/项目筛、换排序、打开预览、播放控制、开播放列表、开面板。",
+            "description": "操作界面本身：切板块、填搜索框、按标签/用途/项目筛、换排序、打开预览、播放控制、开播放列表、开面板。视频链接解析用 video_parse（会填进视频页签的解析框并开始解析入库），在线搜歌用 song_search（会填进音乐页签的搜歌框并搜出结果）。",
             "parameters": {
                 "type": "object",
                 "properties": {
                     "action": {"type": "string",
                                "enum": ["switch_kind", "search", "filter", "sort", "open", "play",
                                         "pause", "next", "prev", "seek", "volume", "playlist",
-                                        "panel", "clear_filter"]},
+                                        "panel", "clear_filter", "song_search", "video_parse"]},
                     "kind": {"type": "string", "description": "image/video/audio/link/doc/skill/clean/ai/film"},
                     "query": {"type": "string"},
+                    "url": {"type": "string", "description": "video_parse 用：从分享文案里提出来的那条 http(s) 链接"},
                     "tag": {"type": "string"},
                     "type": {"type": "string"},
                     "project": {"type": "string"},
@@ -373,7 +374,10 @@ def music(action=None, pid=None, id=None, name="", query=""):
     if action == "search":
         if not query.strip():
             return _err("要给歌名")
-        return _res(api.call("GET", "/api/music/search" + _q({"q": query.strip()}), timeout=40), "搜到")
+        r = api.call("GET", "/api/music/search" + _q({"q": query.strip()}), timeout=40)
+        res = _res(r, "搜到")
+        res["ui"] = [{"action": "song_search", "q": query.strip()}]   # 顺手把界面搜歌条也带上，别只在对话里报数
+        return res
     if action == "lrc":
         if not id:
             return _err("要给歌 id")
@@ -489,12 +493,22 @@ def system(action=None):
 
 
 def ui(action=None, kind="", query="", tag="", type="", project="", value="",
-       id=None, sec=None, level=None, panel=""):
+       id=None, sec=None, level=None, panel="", url=""):
     if action == "switch_kind":
         if not kind:
             return _err("要给板块名")
         return {"summary": "已切到 %s" % kind, "count": 1, "text": "",
                 "ui": [{"action": "switch_kind", "kind": kind}]}
+    if action == "song_search":
+        if not query.strip():
+            return _err("要给歌名或歌手")
+        return {"summary": "已在音乐页签搜「%s」" % query.strip(), "count": 1, "text": "",
+                "ui": [{"action": "song_search", "q": query.strip()}]}
+    if action == "video_parse":
+        if not url.strip():
+            return _err("要给视频链接")
+        return {"summary": "已把链接交给视频页签解析", "count": 1, "text": "",
+                "ui": [{"action": "video_parse", "url": url.strip()}]}
     if action == "search":
         return {"summary": "已在界面上搜「%s」" % query, "count": 1, "text": "",
                 "ui": [{"action": "search", "q": query}]}
