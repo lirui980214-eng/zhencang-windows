@@ -160,6 +160,23 @@ namespace ZhenCangHost
             if (_form.InvokeRequired) { _form.BeginInvoke(new Action<string, string>(PetState), mode, emotion); return; }
             _form.PetStateFromPage(mode, emotion);
         }
+        // 助手面板展开 / 收起时，桌宠跟着趴到面板顶沿、或者放回桌面
+        public void PetAnchor(double x, double y, double w)
+        {
+            if (_form.InvokeRequired) { _form.BeginInvoke(new Action<double, double, double>(PetAnchor), x, y, w); return; }
+            _form.PetAnchorFromPage((int)Math.Round(x), (int)Math.Round(y), (int)Math.Round(w));
+        }
+        public void PetFree()
+        {
+            if (_form.InvokeRequired) { _form.BeginInvoke(new Action(PetFree)); return; }
+            _form.PetFreeFromPage();
+        }
+        // 换了桌宠形象，让宿主把旧图丢掉重读
+        public void PetReload()
+        {
+            if (_form.InvokeRequired) { _form.BeginInvoke(new Action(PetReload)); return; }
+            _form.PetReloadFromPage();
+        }
     }
 
     public sealed class MainForm : Form
@@ -452,7 +469,8 @@ namespace ZhenCangHost
                     dir = Path.Combine(_root, "web", "pet");   // 源码运行时直接读仓库里的图
                     if (!Directory.Exists(dir)) { Log("pet: 找不到立绘目录，跳过"); return; }
                 }
-                _pet = new PetForm(dir, OpenAgentPanel, delegate { Close(); }, Log);
+                _pet = new PetForm(dir, Path.Combine(_root, "data_home", "data", "pet_avatar.png"),
+                                   OpenAgentPanel, delegate { Close(); }, Log);
                 _pet.Show();
                 _pet.BringToFront();
                 Log("pet ready");
@@ -481,6 +499,24 @@ namespace ZhenCangHost
         }
         // 给 HostBridge 用的公开入口（前端 chrome.webview.hostObjects.zcHost 调）
         public void PetStateFromPage(string mode, string emotion) { SetPetState(mode, emotion); }
+
+        public void PetAnchorFromPage(int x, int y, int w)
+        {
+            if (_pet == null || _pet.IsDisposed) return;
+            _pet.SetAnchor(x, y, w);
+        }
+
+        public void PetFreeFromPage()
+        {
+            if (_pet == null || _pet.IsDisposed) return;
+            _pet.ClearAnchor();
+        }
+
+        public void PetReloadFromPage()
+        {
+            if (_pet == null || _pet.IsDisposed) return;
+            _pet.Reload();
+        }
 
         private async Task WaitSources(bool nodeAlive)
         {

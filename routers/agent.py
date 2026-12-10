@@ -1,15 +1,17 @@
-"""帧藏路由 · 内置 Agent（对话 / 配置 / 探活）
+"""帧藏路由 · 内置 Agent（对话 / 配置 / 探活 / 桌宠）
 
-M0 只做三件事：一条 WebSocket 通道、一份本地加密的 key、一个能真查库的搜索工具。
-后面加工具、加界面指令、加桌宠情绪，都在这条通道上扩，结构不再动。
+一条 WebSocket 通道、一份本地加密的 key、一个能真查库的搜索工具；
+桌宠另有一条自己的通道与人格，互不影响。
 """
 import asyncio
+import io
+import os
 
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, File, UploadFile, WebSocket, WebSocketDisconnect
 
 from zc_core import *  # noqa: F401,F403
 
-from agent import api, core, llm
+from agent import api, core, llm, pet
 from agent import secrets as store
 from agent import tools as toolkit
 
@@ -84,3 +86,125 @@ def agent_tools():
     """给界面看"它现在会什么"，也方便你以后核对工具面。"""
     return {"tools": [{"name": t["function"]["name"], "desc": t["function"]["description"]}
                       for t in toolkit.SCHEMAS]}
+
+
+# ---------------------------------------------------------------- 桌宠
+@router.get("/api/pet/state")
+def pet_state():
+    return pet.state()
+
+
+@router.post("/api/pet/avatar")
+async def pet_avatar(file: UploadFile = File(...)):
+    """换形象：只认图，攒成统一规格的透明立绘，桌面小人立刻跟着变。"""
+    raw = await file.read()
+    if not raw:
+        return {"ok": False, "msg": "没收到图片"}
+    if len(raw) > 8 * 1024 * 1024:
+        return {"ok": False, "msg": "图太大了，8MB 以内"}
+    try:
+        from PIL import Image, ImageChops, ImageFilter
+        im = Image.open(io.BytesIO(raw)).convert("RGBA")
+    except Exception:
+        return {"ok": False, "msg": "这张图读不出来，换个 png/jpg 试试"}
+
+    # 四角都是透明的当成已经抠好的图；否则把纯色背景按四角采样抠掉
+    corners = [im.getpixel((0, 0)), im.getpixel((im.width - 1, 0)),
+               im.getpixel((0, im.height - 1)), im.getpixel((im.width - 1, im.height - 1))]
+    opaque = [c for c in corners if c[3] > 12]
+    if opaque:
+        bg = Image.new("RGB", im.size, opaque[0][:3])
+        diff = ImageChops.difference(im.convert("RGB"), bg).convert("L")
+        mask = diff.point(lambda v: 0 if v < 26 else 255).filter(ImageFilter.GaussianBlur(1))
+        im.putalpha(mask)
+
+    bbox = im.getbbox()
+    if not bbox:
+        return {"ok": False, "msg": "整张图是空白的"}
+    im = im.crop(bbox)
+    target_h = 512
+    scale = float(target_h) / im.height
+    w = max(1, int(im.width * scale))
+    im = im.resize((w, target_h), Image.LANCZOS)
+    canvas = Image.new("RGBA", (384, 512), (0, 0, 0, 0))
+    if w > 384:
+        im = im.crop(((w - 384) // 2, 0, (w + 384) // 2, target_h))
+        w = 384
+    canvas.alpha_composite(im, ((384 - w) // 2, 0))
+    os.makedirs(os.path.dirname(pet.AVATAR_PATH), exist_ok=True)
+    canvas.save(pet.AVATAR_PATH, "PNG", optimize=True)
+    return {"ok": True, "size": os.path.getsize(pet.AVATAR_PATH)}
+
+
+@router.post("/api/pet/avatar/reset")
+def pet_avatar_reset():
+    try:
+        if os.path.exists(pet.AVATAR_PATH):
+            os.remove(pet.AVATAR_PATH)
+    except Exception:
+        pass
+    return {"ok": True}
+
+
+_pet_socks = []
+_pet_loop_task = None
+
+
+async def _pet_reflect_loop():
+    """玩家没盯着的时候它也在想事情：每 5 分钟探一次，真正频率由 reflect 自己节流。"""
+    while True:
+        try:
+            got = await asyncio.to_thread(pet.reflect)
+        except Exception:
+            got = {}
+        if got and got.get("thought"):
+            for ws in list(_pet_socks):
+                try:
+                    await ws.send_json({"type": "thought", "thought": got["thought"],
+                                        "at": got.get("at")})
+                except Exception:
+                    pass
+        await asyncio.sleep(300)
+
+
+def _ensure_pet_loop():
+    global _pet_loop_task
+    if _pet_loop_task is None or _pet_loop_task.done():
+        _pet_loop_task = asyncio.create_task(_pet_reflect_loop())
+
+
+@router.websocket("/ws/pet")
+async def ws_pet(ws: WebSocket):
+    await ws.accept()
+    api.set_cookie(ws.headers.get("cookie", ""))
+    _pet_socks.append(ws)
+    _ensure_pet_loop()
+    try:
+        while True:
+            msg = await ws.receive_json()
+            if (msg or {}).get("type") != "chat":
+                continue
+            text = (msg.get("text") or "").strip()
+            if not text:
+                continue
+            await ws.send_json({"type": "status", "text": "它想了想…"})
+            try:
+                res = await asyncio.to_thread(pet.run_chat, text)
+            except pet.NeedKey:
+                await ws.send_json({"type": "need_key",
+                                    "msg": "桌宠也得有脑子：先去「设置 · AI 服务」填 API Key"})
+                continue
+            except llm.LLMError as e:
+                await ws.send_json({"type": "error", "msg": str(e), "emotion": "sad"})
+                continue
+            except Exception as e:
+                await ws.send_json({"type": "error", "msg": "它卡住了：%s" % (e,), "emotion": "sad"})
+                continue
+            await ws.send_json({"type": "done", **res})
+    except WebSocketDisconnect:
+        pass
+    finally:
+        try:
+            _pet_socks.remove(ws)
+        except ValueError:
+            pass

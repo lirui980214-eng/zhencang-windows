@@ -1,5 +1,5 @@
 #define MyAppName "帧藏"
-#define MyAppVersion "1.0.52"
+#define MyAppVersion "1.0.53"
 #define MyAppExeName "ZhenCang.exe"
 #define MySourceDir "E:\视觉参考资产库"
 
@@ -24,7 +24,7 @@ PrivilegesRequiredOverridesAllowed=commandline dialog
 ; 在 InitializeWizard 里会改回默认目录。
 UsePreviousAppDir=yes
 OutputDir=D:\智能\帧藏
-OutputBaseFilename=帧藏_Setup_1.0.52
+OutputBaseFilename=帧藏_Setup_1.0.53
 SetupIconFile={#MySourceDir}\web\ZhenCang.ico
 UninstallDisplayIcon={app}\ZhenCang.exe
 Compression=lzma2/max

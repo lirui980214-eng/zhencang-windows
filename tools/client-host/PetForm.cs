@@ -11,7 +11,8 @@ namespace ZhenCangHost
 {
     /// <summary>
     /// 桌面级桌宠：真 alpha 的分层窗口（不是网页浮层），置顶、无边框、不进任务栏。
-    /// 空闲时自己在整块虚拟桌面里溜达、站着呼吸；点它才把帧藏的主窗口和助手面板叫出来。
+    /// 空闲时自己在整块虚拟桌面里溜达，走路换腿、招手、发呆；
+    /// 助手面板打开时它从桌面挪到面板顶沿趴着，边上是它，被调度的还是助手。
     /// </summary>
     public sealed class PetForm : Form
     {
@@ -29,8 +30,11 @@ namespace ZhenCangHost
 
         private const int WinW = 224;
         private const int WinH = 300;
-        private const int DrawH = 252;      // 立绘在窗口里的实际高度
-        private const int FootPad = 16;     // 脚下留的余量，脚底不顶着窗口边
+        private const int FootPad = 16;
+
+        // 趴着时的窗口（半身贴在面板顶沿，比站着矮一截）
+        private const int LeanW = 190;
+        private const int LeanH = 172;
 
         [DllImport("user32.dll")] private static extern int GetWindowLong(IntPtr hWnd, int nIndex);
         [DllImport("user32.dll")] private static extern int SetWindowLong(IntPtr hWnd, int nIndex, int dwNewLong);
@@ -55,6 +59,7 @@ namespace ZhenCangHost
         }
         [StructLayout(LayoutKind.Sequential)]
         private struct BitmapInfo { public BitmapInfoHeader Header; }
+
         [StructLayout(LayoutKind.Sequential)] private struct NativePoint { public int X; public int Y; }
         [StructLayout(LayoutKind.Sequential)] private struct NativeSize { public int CX; public int CY; }
         [StructLayout(LayoutKind.Sequential, Pack = 1)]
@@ -64,6 +69,7 @@ namespace ZhenCangHost
             ref NativeSize psize, IntPtr hdcSrc, ref NativePoint pptSrc, int crKey, ref BlendFunc pblend, int dwFlags);
 
         private readonly string _dir;
+        private readonly string _customPath;
         private readonly Action _onOpen;
         private readonly Action _onQuit;
         private readonly Action<string> _log;
@@ -74,12 +80,13 @@ namespace ZhenCangHost
 
         private Bitmap _canvas;
         private Graphics _g;
+        private int _canvasW, _canvasH;
         private IntPtr _memDc = IntPtr.Zero;
         private IntPtr _hBmp = IntPtr.Zero;
         private IntPtr _bits = IntPtr.Zero;
 
         private string _emotion = "neutral";
-        private int _mode;                       // 0 站着 / 1 走 / 2 干活
+        private int _mode;                       // 0 站着 / 1 走 / 2 干活 / 3 趴在面板顶沿
         private float _phase;
         private float _bobY;
         private float _tilt;
@@ -88,6 +95,8 @@ namespace ZhenCangHost
         private int _groundY;
         private int _targetX;
         private long _nextWanderAt;
+        private long _waveUntil;
+        private int _anchorX, _anchorY, _anchorW;
 
         private Point _pressScreen;
         private Point _pressWin;
@@ -98,9 +107,10 @@ namespace ZhenCangHost
         private bool _frameDumped;
         private int _paintFails;
 
-        public PetForm(string petDir, Action onOpen, Action onQuit, Action<string> log)
+        public PetForm(string petDir, string customPath, Action onOpen, Action onQuit, Action<string> log)
         {
             _dir = petDir;
+            _customPath = customPath;
             _onOpen = onOpen;
             _onQuit = onQuit;
             _log = log;
@@ -109,8 +119,6 @@ namespace ZhenCangHost
             ShowInTaskbar = false;
             TopMost = true;
             StartPosition = FormStartPosition.Manual;
-            MinimumSize = Size.Empty;
-            MaximumSize = Size.Empty;
             Size = new Size(WinW, WinH);
             BackColor = Color.Black;
 
@@ -119,11 +127,7 @@ namespace ZhenCangHost
             Location = new Point(Math.Max(wa.Left, wa.Right - WinW - 30), _groundY);
             _nextWanderAt = _clock.ElapsedMilliseconds + 4000;
 
-            _canvas = new Bitmap(WinW, WinH, PixelFormat.Format32bppPArgb);
-            _g = Graphics.FromImage(_canvas);
-            _g.SmoothingMode = SmoothingMode.AntiAlias;
-            _g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-            _g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+            MakeCanvas(WinW, WinH);
 
             _frame.Interval = 33;
             _frame.Tick += delegate { Step(); };
@@ -139,7 +143,7 @@ namespace ZhenCangHost
         }
 
         /// 分层样式每次画之前都要确认：窗体重建 Handle 会把这套扩展样式丢掉，
-        /// 丢掉之后 UpdateLayeredWindow 直接报 87（ERROR_INVALID_PARAMETER），窗口就是全透明什么都不显示。
+        /// 丢掉之后 UpdateLayeredWindow 直接报 87，窗口就是全透明什么都不显示。
         private void EnsureLayered()
         {
             if (!IsHandleCreated) return;
@@ -158,6 +162,26 @@ namespace ZhenCangHost
             }
         }
 
+        private void MakeCanvas(int w, int h)
+        {
+            if (_g != null) { _g.Dispose(); _g = null; }
+            if (_canvas != null) { _canvas.Dispose(); _canvas = null; }
+            ReleaseSurface();
+            _canvasW = w; _canvasH = h;
+            _canvas = new Bitmap(w, h, PixelFormat.Format32bppPArgb);
+            _g = Graphics.FromImage(_canvas);
+            _g.SmoothingMode = SmoothingMode.AntiAlias;
+            _g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            _g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+        }
+
+        private void ReleaseSurface()
+        {
+            if (_hBmp != IntPtr.Zero) { DeleteObject(_hBmp); _hBmp = IntPtr.Zero; }
+            if (_memDc != IntPtr.Zero) { DeleteDC(_memDc); _memDc = IntPtr.Zero; }
+            _bits = IntPtr.Zero;
+        }
+
         protected override void OnHandleDestroyed(EventArgs e)
         {
             _frame.Stop();
@@ -172,25 +196,74 @@ namespace ZhenCangHost
                 _frame.Dispose();
                 if (_g != null) { _g.Dispose(); _g = null; }
                 if (_canvas != null) { _canvas.Dispose(); _canvas = null; }
-                if (_hBmp != IntPtr.Zero) { DeleteObject(_hBmp); _hBmp = IntPtr.Zero; }
-                if (_memDc != IntPtr.Zero) { DeleteDC(_memDc); _memDc = IntPtr.Zero; }
+                ReleaseSurface();
                 foreach (Image img in _sprites.Values) { if (img != null) img.Dispose(); }
                 _sprites.Clear();
             }
             base.Dispose(disposing);
         }
 
+        // ---------------------------------------------------------- 对外接口
+
+        /// <summary>助手说：我打开着，你趴我顶上去。坐标是屏幕像素。</summary>
+        public void SetAnchor(int x, int y, int w)
+        {
+            if (_dragging) return;
+            _anchorX = x; _anchorY = y; _anchorW = w;
+            if (_mode != 3)
+            {
+                _mode = 3;
+                MakeCanvas(LeanW, LeanH);
+                int nx = x + (w - LeanW) / 2;
+                int ny = y - LeanH + 4;           // 手肘搭在面板顶沿，别挡住标题
+                MoveTo(nx, ny, LeanW, LeanH);
+            }
+        }
+
+        public void ClearAnchor()
+        {
+            if (_mode != 3) return;
+            _mode = 0;
+            MakeCanvas(WinW, WinH);
+            Rectangle wa = Screen.PrimaryScreen.WorkingArea;
+            _groundY = wa.Bottom - WinH + 20;
+            MoveTo(Left + (LeanW - WinW) / 2, _groundY, WinW, WinH);
+            _nextWanderAt = _clock.ElapsedMilliseconds + 2500 + _rand.Next(4000);
+        }
+
         /// <summary>主窗口告诉桌宠：现在是在干活（busy，配思考脸）还是闲下来了。</summary>
         public void SetPetState(string mode, string emotion)
         {
-            if (!string.IsNullOrEmpty(emotion) && File.Exists(Path.Combine(_dir, emotion + ".png")))
-                _emotion = emotion;
-            if (mode == "busy") { _mode = 2; }
+            if (!string.IsNullOrEmpty(emotion)) _emotion = emotion;
+            if (mode == "busy")
+            {
+                if (_mode != 3) _mode = 2;
+            }
+            else if (mode == "talk")
+            {
+                _waveUntil = _clock.ElapsedMilliseconds + 1600;
+                if (_mode != 3) _mode = 0;
+            }
             else if (mode == "idle")
             {
-                _mode = 0;
+                if (_mode != 3) _mode = 0;
                 _nextWanderAt = _clock.ElapsedMilliseconds + 3000 + _rand.Next(4000);
             }
+        }
+
+        /// <summary>换了形象：把旧图丢掉重新读。</summary>
+        public void Reload()
+        {
+            foreach (Image img in _sprites.Values) { if (img != null) img.Dispose(); }
+            if (_sprites.ContainsKey("neutral")) { }
+            _sprites.Clear();
+            _painted = false;
+            Push();
+        }
+
+        private bool CustomOn()
+        {
+            return !string.IsNullOrEmpty(_customPath) && File.Exists(_customPath);
         }
 
         private Image Sprite(string name)
@@ -198,7 +271,11 @@ namespace ZhenCangHost
             if (string.IsNullOrEmpty(name)) name = "neutral";
             Image img;
             if (_sprites.TryGetValue(name, out img)) return img;
-            string path = Path.Combine(_dir, name + ".png");
+            string path;
+            if (name == "neutral" && !string.IsNullOrEmpty(_customPath) && File.Exists(_customPath))
+                path = _customPath;                       // 用户自己换的形象
+            else
+                path = Path.Combine(_dir, name + ".png");
             if (!File.Exists(path)) path = Path.Combine(_dir, "neutral.png");
             if (File.Exists(path))
             {
@@ -216,6 +293,30 @@ namespace ZhenCangHost
             return img;
         }
 
+        private string FrameName()
+        {
+            // 主人换了自己的形象：不管是站、走、趴，都画它自己，动作靠身位和摆动做
+            if (CustomOn()) return "neutral";
+            if (_mode == 3) return "lean";
+            long now = _clock.ElapsedMilliseconds;
+            if (now < _waveUntil) return "wave";
+            if (_mode == 2) return _emotion == "neutral" ? "thinking" : _emotion;
+            if (_mode == 1) return ((now / 240) % 2 == 0) ? "walk_a" : "walk_b";
+            return _emotion;
+        }
+
+        private void MoveTo(int x, int y)
+        {
+            MoveTo(x, y, Width, Height);
+        }
+
+        private void MoveTo(int x, int y, int w, int h)
+        {
+            if (Bounds.X == x && Bounds.Y == y && Width == w && Height == h) return;
+            SetBounds(x, y, w, h, BoundsSpecified.All);
+        }
+
+        // ---------------------------------------------------------- 循环
         private void Step()
         {
             if (!IsHandleCreated || _canvas == null) return;
@@ -225,6 +326,14 @@ namespace ZhenCangHost
             if (_dragging)
             {
                 _bobY = 0; _tilt = 0;
+            }
+            else if (_mode == 3)
+            {
+                // 趴着：平时很轻的起伏；它在说话的时候就点头
+                _bobY = now < _waveUntil
+                    ? (float)(Math.Sin(_phase * 5.5) * 5.0)
+                    : (float)(Math.Sin(_phase * 0.8) * 1.4);
+                _tilt = 0;
             }
             else if (_mode == 2)
             {
@@ -243,29 +352,23 @@ namespace ZhenCangHost
                 }
                 else
                 {
-                    float step = Math.Min(2.1f, dist);
-                    int nx = (int)Math.Round(Left + Math.Sign(dx) * step);
-                    // 走到哪都保持在地面上，姿态自然
+                    float stepLen = Math.Min(2.4f, dist);
+                    int nx = (int)Math.Round(Left + Math.Sign(dx) * stepLen);
                     int ny = (int)Math.Round(Location.Y + (_groundY - Location.Y) * 0.08);
                     MoveTo(nx, ny);
                     _flip = dx < 0;
-                    _bobY = (float)(Math.Abs(Math.Sin(_phase * 1.5)) * 3.0);
-                    _tilt = (float)(Math.Sin(_phase * 1.5) * 3.0);
+                    _bobY = CustomOn() ? (float)(Math.Sin(_phase * 3.4) * 3.4) : 0;
+                    _tilt = 0;
                 }
             }
             else
             {
                 _bobY = (float)(Math.Sin(_phase * 0.6) * 0.9);
-                _tilt = 0;
+                _tilt = (float)(Math.Sin(_phase * 0.9) * 0.6);
                 if (!_paused && now > _nextWanderAt) StartWander();
             }
 
             Render();
-        }
-
-        private void MoveTo(int x, int y)
-        {
-            SetBounds(x, y, WinW, WinH, BoundsSpecified.Location);
         }
 
         private void StartWander()
@@ -285,18 +388,27 @@ namespace ZhenCangHost
 
         private void Render()
         {
-            Image sp = Sprite(_emotion);
+            Image sp = Sprite(FrameName());
             if (sp == null) return;
+            bool custom = CustomOn();
+            // 自己的形象只有一张，趴着的时候裁上半截，才有"探出头趴在沿上"的样子
+            float srcH = (_mode == 3 && custom) ? sp.Height * 0.56f : (float)sp.Height;
+            float srcW = (float)sp.Width;
             Graphics g = _g;
             g.Clear(Color.Transparent);
-            float scale = (float)DrawH / sp.Height;
-            float dw = sp.Width * scale, dh = DrawH;
-            float cx = WinW / 2f;
-            float cy = WinH - FootPad - dh / 2f + _bobY;
+            float fitW = (float)(_canvasW - 10) / srcW;
+            float fitH = (float)(_canvasH - FootPad - 6) / srcH;
+            float scale = Math.Min(fitW, fitH);
+            float dw = srcW * scale, dh = srcH * scale;
+            float cx = _canvasW / 2f;
+            float cy = _mode == 3
+                ? _canvasH - dh / 2f + _bobY                        // 趴着：底边压住窗口底
+                : _canvasH - FootPad - dh / 2f + _bobY;
             g.TranslateTransform(cx, cy);
-            g.RotateTransform(_tilt);
-            if (_flip) g.ScaleTransform(-1, 1);
-            g.DrawImage(sp, new RectangleF(-dw / 2f, -dh / 2f, dw, dh));
+            if (_mode != 3) g.RotateTransform(_tilt);
+            if (_flip && _mode != 3) g.ScaleTransform(-1, 1);
+            g.DrawImage(sp, new RectangleF(-dw / 2f, -dh / 2f, dw, dh),
+                        new RectangleF(0f, 0f, srcW, srcH), GraphicsUnit.Pixel);
             g.ResetTransform();
             if (_log != null && !_frameDumped)
             {
@@ -305,6 +417,36 @@ namespace ZhenCangHost
                 catch (Exception) { }
             }
             Push();
+        }
+
+        private void EnsureSurface()
+        {
+            if (_hBmp != IntPtr.Zero) return;
+            IntPtr screenDc = GetDC(IntPtr.Zero);
+            _memDc = CreateCompatibleDC(screenDc);
+            BitmapInfo bi = new BitmapInfo();
+            bi.Header.Size = 40;
+            bi.Header.Width = _canvasW;
+            bi.Header.Height = -_canvasH;
+            bi.Header.Planes = 1;
+            bi.Header.BitCount = 32;
+            bi.Header.Compression = 0;
+            bi.Header.SizeImage = _canvasW * _canvasH * 4;
+            _hBmp = CreateDIBSection(screenDc, ref bi, 0, out _bits, IntPtr.Zero, 0);
+            SelectObject(_memDc, _hBmp);
+            ReleaseDC(IntPtr.Zero, screenDc);
+        }
+
+        private void Blit()
+        {
+            if (_bits == IntPtr.Zero) return;
+            BitmapData bd = _canvas.LockBits(new Rectangle(0, 0, _canvasW, _canvasH), ImageLockMode.ReadOnly, PixelFormat.Format32bppPArgb);
+            try
+            {
+                for (int y = 0; y < _canvasH; y++)
+                    RtlMoveMemory(IntPtr.Add(_bits, y * _canvasW * 4), IntPtr.Add(bd.Scan0, y * bd.Stride), _canvasW * 4);
+            }
+            finally { _canvas.UnlockBits(bd); }
         }
 
         private void Push()
@@ -316,7 +458,7 @@ namespace ZhenCangHost
             try
             {
                 NativePoint dst = new NativePoint(); dst.X = Left; dst.Y = Top;
-                NativeSize size = new NativeSize(); size.CX = WinW; size.CY = WinH;
+                NativeSize size = new NativeSize(); size.CX = _canvasW; size.CY = _canvasH;
                 NativePoint src = new NativePoint();
                 BlendFunc blend = new BlendFunc();
                 blend.BlendOp = AC_SRC_OVER;
@@ -338,38 +480,7 @@ namespace ZhenCangHost
             finally { ReleaseDC(IntPtr.Zero, screenDc); }
         }
 
-        /// 自己建一块 32bpp DIB 当画布：Bitmap.GetHbitmap 交给分层窗口时 alpha 会被抹平，
-        /// 表现就是窗口在那儿、还置顶，但整块全透明什么也看不见。
-        private void EnsureSurface()
-        {
-            if (_hBmp != IntPtr.Zero) return;
-            IntPtr screenDc = GetDC(IntPtr.Zero);
-            _memDc = CreateCompatibleDC(screenDc);
-            BitmapInfo bi = new BitmapInfo();
-            bi.Header.Size = 40;
-            bi.Header.Width = WinW;
-            bi.Header.Height = -WinH;          // 负数 = 从上往下存，跟 Bitmap 的扫描线方向一致
-            bi.Header.Planes = 1;
-            bi.Header.BitCount = 32;
-            bi.Header.Compression = 0;
-            bi.Header.SizeImage = WinW * WinH * 4;
-            _hBmp = CreateDIBSection(screenDc, ref bi, 0, out _bits, IntPtr.Zero, 0);
-            SelectObject(_memDc, _hBmp);
-            ReleaseDC(IntPtr.Zero, screenDc);
-        }
-
-        private void Blit()
-        {
-            if (_bits == IntPtr.Zero) return;
-            BitmapData bd = _canvas.LockBits(new Rectangle(0, 0, WinW, WinH), ImageLockMode.ReadOnly, PixelFormat.Format32bppPArgb);
-            try
-            {
-                for (int y = 0; y < WinH; y++)
-                    RtlMoveMemory(IntPtr.Add(_bits, y * WinW * 4), IntPtr.Add(bd.Scan0, y * bd.Stride), WinW * 4);
-            }
-            finally { _canvas.UnlockBits(bd); }
-        }
-
+        // ---------------------------------------------------------- 交互
         protected override void OnMouseDown(MouseEventArgs e)
         {
             base.OnMouseDown(e);
@@ -396,7 +507,7 @@ namespace ZhenCangHost
             if (!_dragging && Math.Abs(dx) + Math.Abs(dy) > 8)
             {
                 _dragging = true;
-                _mode = 0;
+                if (_mode != 3) _mode = 0;
             }
             if (_dragging) MoveTo(_pressWin.X + dx, _pressWin.Y + dy);
         }
@@ -411,7 +522,7 @@ namespace ZhenCangHost
             Capture = false;
             if (!dragged)
             {
-                _mode = 0;
+                if (_mode != 3) _mode = 0;
                 _nextWanderAt = _clock.ElapsedMilliseconds + 9000;
                 if (_onOpen != null) _onOpen();
             }
@@ -423,12 +534,20 @@ namespace ZhenCangHost
             }
         }
 
+        /// <summary>双击 = 直接找它聊天</summary>
+        protected override void OnDoubleClick(EventArgs e)
+        {
+            base.OnDoubleClick(e);
+            _waveUntil = _clock.ElapsedMilliseconds + 1200;
+            if (_onOpen != null) _onOpen();
+        }
+
         private void ShowMenu()
         {
             ContextMenuStrip menu = new ContextMenuStrip();
             menu.Items.Add("打开帧藏助手", null, delegate
             {
-                _mode = 0;
+                if (_mode != 3) _mode = 0;
                 _nextWanderAt = _clock.ElapsedMilliseconds + 9000;
                 if (_onOpen != null) _onOpen();
             });
@@ -442,7 +561,7 @@ namespace ZhenCangHost
                 Rectangle wa = Screen.PrimaryScreen.WorkingArea;
                 _groundY = wa.Bottom - WinH + 20;
                 _mode = 0;
-                MoveTo(Math.Max(wa.Left, wa.Right - WinW - 30), _groundY);
+                MoveTo(Math.Max(wa.Left, wa.Right - WinW - 30), _groundY, WinW, WinH);
                 _nextWanderAt = _clock.ElapsedMilliseconds + 6000;
             });
             menu.Items.Add(new ToolStripSeparator());

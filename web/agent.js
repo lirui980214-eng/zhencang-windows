@@ -6,10 +6,14 @@
   'use strict';
 
   var WS_URL = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws/agent';
+  var PET_URL = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws/pet';
   var ws = null, retryTimer = 0, busy = false;
+  var petWs = null, petRetry = 0, petBusy = false;
 
   var el = {};
-  var state = { open: false, setting: false, cfg: null, emotion: 'neutral', chatNodes: [] };
+  var state = { open: false, setting: false, cfg: null, emotion: 'neutral', tab: 'agent' };
+  // 两套对话各自存着：切 tab、进设置页都不丢
+  var store = { agent: [], pet: [] };
 
   var PET = { neutral: 'neutral', thinking: 'thinking', happy: 'happy', confused: 'confused', sad: 'sad' };  /* ---------------- 构件 ---------------- */
   function h(tag, cls, html) {
@@ -49,12 +53,20 @@
     el.foot.appendChild(el.input); el.foot.appendChild(el.send);
 
     el.panel.appendChild(head);
+    el.tabs = h('div', 'zca-tabs');
+    el.tabAgent = h('button', 'zca-tab on', '调度');
+    el.tabPet = h('button', 'zca-tab', '和它聊聊');
+    el.tabs.appendChild(el.tabAgent);
+    el.tabs.appendChild(el.tabPet);
+    el.panel.appendChild(el.tabs);
     el.panel.appendChild(el.body);
     el.panel.appendChild(el.foot);
     document.body.appendChild(el.pet);
     document.body.appendChild(el.panel);
 
     el.pet.onclick = function () { toggle(); };
+    el.tabAgent.onclick = function () { switchTab('agent'); };
+    el.tabPet.onclick = function () { switchTab('pet'); };
     el.gear.onclick = function () { state.setting ? showChat() : showSetting(); };
     el.send.onclick = send;
     el.input.addEventListener('keydown', function (e) {
@@ -70,8 +82,38 @@
     if (state.open) {
       if (state.setting || !state.cfg || !state.cfg.has_key) showSetting();
       else showChat();
+      if (state.tab === 'pet') connectPet();
       setTimeout(function () { el.input.focus(); }, 60);
+      setTimeout(anchorPet, 90);           // 等面板绘制完再把小人挪到顶沿
+    } else {
+      freePet();
     }
+  }
+
+  /* 展开时小人趴在面板顶沿，收起就放开它 */
+  function hostObj() {
+    try {
+      return (window.chrome && window.chrome.webview && window.chrome.webview.hostObjects
+        && window.chrome.webview.hostObjects.zcHost) || null;
+    } catch (e) { return null; }
+  }
+
+  function anchorPet() {
+    var host = hostObj();
+    if (!host || !host.MapRect || !host.PetAnchor) return;
+    var r = el.panel.getBoundingClientRect();
+    host.MapRect(r.left, r.top, r.width, r.height).then(function (js) {
+      try {
+        var p = JSON.parse(js);
+        host.PetAnchor(p.x, p.y, p.w);
+      } catch (e) { }
+    }).catch(function () { });
+  }
+
+  function freePet() {
+    var host = hostObj();
+    if (!host || !host.PetFree) return;
+    try { host.PetFree(); } catch (e) { }
   }
 
   /* 把"在干活 / 闲下来了"告诉客户端宿主的桌面小人（浏览器里跑时没有这个对象，直接忽略） */
@@ -113,12 +155,59 @@
     petState(state.open ? 'busy' : 'idle', k);
   }
 
+  /* ---------------- 两个对话：调度 / 和它聊聊 ---------------- */
+  function curStore() { return store[state.tab === 'pet' ? 'pet' : 'agent']; }
+
+  function detachBody() {
+    var s = curStore();
+    while (el.body.firstChild) {
+      var n = el.body.removeChild(el.body.firstChild);
+      if (n.classList && n.classList.contains('zca-hint')) continue;   // 提示语不入账，回来时按需重画
+      s.push(n);
+    }
+  }
+
+  function attachBody() {
+    var s = curStore();
+    s.forEach(function (n) { el.body.appendChild(n); });
+    el.body.scrollTop = el.body.scrollHeight;
+    if (!s.length) hintFor(state.tab);
+  }
+
+  function hintFor(tab) {
+    if (tab === 'pet') {
+      el.body.appendChild(h('div', 'zca-hint',
+        '它有自己的脑子，会记着你说过的话。<br>' +
+        '闲聊、吐槽、让它陪着你干活都行。<br>' +
+        '它不会动库里的任何东西——要干活切到「调度」。'));
+      return;
+    }
+    if (!state.cfg || !state.cfg.has_key) {
+      el.body.appendChild(h('div', 'zca-hint',
+        '还没有配 API Key。<br>点右上角 ⚙ 填自己的 DeepSeek 或方舟 Key，<br>只存本机，不上传。'));
+      return;
+    }
+    el.body.appendChild(h('div', 'zca-hint',
+      '可以问我：库里有多少素材、找某个关键词的视频、给这几张打个标签、跳到那条、放这首歌。'));
+  }
+
+  function switchTab(tab) {
+    if (state.setting || tab === state.tab) return;
+    detachBody();
+    state.tab = tab;
+    el.tabAgent.classList.toggle('on', tab === 'agent');
+    el.tabPet.classList.toggle('on', tab === 'pet');
+    el.input.placeholder = tab === 'pet' ? '跟它说点什么…（Enter 发送）' : '让助手干活…（Enter 发送）';
+    attachBody();
+    if (tab === 'pet') connectPet();
+    setTimeout(function () { el.input.focus(); }, 30);
+  }
+
   /* ---------------- 设置态 ---------------- */
   function showSetting() {
     state.setting = true;
     el.foot.hidden = true;
-    state.chatNodes = [];                       // 设置页只是叠加，原对话先摘下来存着
-    while (el.body.firstChild) state.chatNodes.push(el.body.removeChild(el.body.firstChild));
+    detachBody();                               // 当前这套对话先摘下来存着
     var box = h('div', 'zca-set');
 
     var mk = function (text, node) {
@@ -143,6 +232,48 @@
     var row = h('div', 'zca-row'); row.appendChild(testBtn); row.appendChild(saveBtn);
     box.appendChild(row);
     box.appendChild(note);
+
+    /* 桌宠形象替换：换皮不换脑子 */
+    var avatarNote = h('div', 'zca-note', '换的是长相，脑子还是同一个它。建议传透明背景或纯色底的正面全身图。');
+    var pickBtn = h('button', 'zca-btn', '选张图当它');
+    var resetBtn = h('button', 'zca-btn', '恢复默认形象');
+    var file = h('input'); file.type = 'file'; file.accept = 'image/*'; file.hidden = true;
+    var arow = h('div', 'zca-row'); arow.appendChild(pickBtn); arow.appendChild(resetBtn);
+    box.appendChild(h('div', 'zca-sub', '桌宠形象'));
+    box.appendChild(arow);
+    box.appendChild(avatarNote);
+    box.appendChild(file);
+
+    pickBtn.onclick = function () { file.click(); };
+    file.onchange = function () {
+      var f = file.files && file.files[0];
+      if (!f) return;
+      avatarNote.className = 'zca-note'; avatarNote.textContent = '上传中…';
+      var fd = new FormData(); fd.append('file', f);
+      fetch('/api/pet/avatar', { method: 'POST', body: fd })
+        .then(function (r) { return r.json(); })
+        .then(function (r) {
+          if (r && r.ok) {
+            avatarNote.className = 'zca-note ok'; avatarNote.textContent = '换好了，桌面上那个已经是新形象。';
+            var host = hostObj(); if (host && host.PetReload) { try { host.PetReload(); } catch (e) { } }
+          } else {
+            avatarNote.className = 'zca-note bad'; avatarNote.textContent = (r && r.msg) || '这张图没处理成，换一张试试。';
+          }
+        })
+        .catch(function (e) { avatarNote.className = 'zca-note bad'; avatarNote.textContent = '上传失败：' + e.message; })
+        .finally(function () { file.value = ''; });
+    };
+
+    resetBtn.onclick = function () {
+      fetch('/api/pet/avatar/reset', { method: 'POST' })
+        .then(function (r) { return r.json(); })
+        .then(function () {
+          avatarNote.className = 'zca-note ok'; avatarNote.textContent = '已恢复默认形象。';
+          var host = hostObj(); if (host && host.PetReload) { try { host.PetReload(); } catch (e) { } }
+        })
+        .catch(function (e) { avatarNote.className = 'zca-note bad'; avatarNote.textContent = '重置失败：' + e.message; });
+    };
+
     var backBtn = h('button', 'zca-btn', '← 返回对话');
     backBtn.onclick = showChat;
     box.appendChild(backBtn);
@@ -183,19 +314,9 @@
     state.setting = false;
     el.foot.hidden = false;
     el.body.innerHTML = '';
-    if (state.chatNodes.length) {                // 从设置页回来，原来的对话原样放回去
-      state.chatNodes.forEach(function (n) { el.body.appendChild(n); });
-      state.chatNodes = [];
-      el.body.scrollTop = el.body.scrollHeight;
-      return;
-    }
-    if (!state.cfg || !state.cfg.has_key) {
-      el.body.appendChild(h('div', 'zca-hint',
-        '还没有配 API Key。<br>点右上角 ⚙ 填自己的 DeepSeek 或方舟 Key，<br>只存本机，不上传。'));
-      return;
-    }
-    el.body.appendChild(h('div', 'zca-hint',
-      '可以问我：库里有多少素材、找某个关键词的视频、给这几张打个标签、跳到那条、放这首歌。'));
+    el.input.placeholder = state.tab === 'pet' ? '跟它说点什么…（Enter 发送）' : '让助手干活…（Enter 发送）';
+    attachBody();                                // 回到当前 tab 的那套对话，一个字都不丢
+    if (state.tab === 'pet') connectPet();
   }
 
   /* ---------------- 界面执行 ---------------- */
@@ -448,6 +569,67 @@
     };
   }
 
+  /* ---------------- 和它聊聊：桌宠自己的通道 ---------------- */
+  function thoughtLine(text) {
+    var row = h('div', 'zca-thought', text);
+    el.body.appendChild(row);
+    el.body.scrollTop = el.body.scrollHeight;
+  }
+
+  function connectPet() {
+    if (petWs && (petWs.readyState === 0 || petWs.readyState === 1)) return;
+    try { petWs = new WebSocket(PET_URL); } catch (e) { petRetry = setTimeout(connectPet, 2000); return; }
+    petWs.onopen = function () { setConnected(true); };
+    petWs.onclose = function () { petWs = null; petRetry = setTimeout(connectPet, 3000); };
+    petWs.onerror = function () { };
+    petWs.onmessage = function (ev) {
+      var m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+      if (m.type === 'status') { if (state.tab === 'pet') el.sub.textContent = m.text || '它在想…'; return; }
+      if (m.type === 'thought') {
+        if (state.tab === 'pet' && (m.thought || m.text)) thoughtLine(m.thought || m.text);
+        return;
+      }
+      if (m.type === 'need_key') {
+        petBusy = false; el.send.disabled = false;
+        if (state.tab === 'pet') { bubble(m.msg || '先去设置里填 Key，它才能张嘴。', false); showSetting(); }
+        return;
+      }
+      if (m.type === 'error') {
+        petBusy = false; el.send.disabled = false;
+        if (state.tab === 'pet') {
+          bubble(m.msg || '它卡住了', false);
+          el.sub.textContent = '它有点卡住';
+          setEmotion(m.emotion || 'confused');
+        }
+        return;
+      }
+      if (m.type === 'done') {
+        petBusy = false; el.send.disabled = false;
+        if (state.tab === 'pet') {
+          bubble(m.text || '', false);
+          setEmotion(m.emotion || 'neutral');
+          el.sub.textContent = '它记得你说过的话';
+        }
+        return;
+      }
+    };
+  }
+
+  function sendPet() {
+    if (petBusy) return;
+    var text = el.input.value.trim();
+    if (!text) return;
+    if (!petWs || petWs.readyState !== 1) { connectPet(); bubble('它还没醒，等一秒再发。', false); return; }
+    var hint = el.body.querySelector('.zca-hint');
+    if (hint) hint.remove();
+    petBusy = true; el.send.disabled = true;
+    bubble(text, true);
+    el.input.value = '';
+    el.sub.textContent = '它在想…';
+    setEmotion('thinking');
+    petWs.send(JSON.stringify({ type: 'chat', text: text }));
+  }
+
   function scheduleRetry() {
     clearTimeout(retryTimer);
     retryTimer = setTimeout(connect, 2000);
@@ -458,6 +640,7 @@
   }
 
   function send() {
+    if (state.tab === 'pet') { sendPet(); return; }
     if (busy) return;
     var text = el.input.value.trim();
     if (!text) return;
@@ -477,6 +660,7 @@
     build();
     loadCfg().then(function () { setEmotion('neutral'); }).catch(function () {});
     connect();
+    connectPet();        // 桌宠自己的脑子一直在线，它闲着才有得想
     // 桌面桌宠点一下就从外面把面板叫出来
     window.__zcOpenAgent = function () { toggle(true); };
   }
