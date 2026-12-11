@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 官网与下载
+    url: https://zhencang.xyz
+    about: 安装包、授权、续期、版本记录都在官网
+  - name: 使用手册
+    url: https://github.com/lirui980214-eng/zhencang-windows/blob/main/docs/使用手册.md
+    about: 入库、打标、检索、清理的具体用法

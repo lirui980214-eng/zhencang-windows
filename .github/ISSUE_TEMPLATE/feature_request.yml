@@ -1,0 +1,35 @@
+name: 功能建议
+description: 想要的新板块、新交互、新设置
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: 你现在怎么用，卡在哪
+      description: 先说场景，再说想改成什么样
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: 你希望它怎么工作
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: 涉及哪个板块
+      options:
+        - 图片
+        - 视频
+        - 音乐
+        - 链接
+        - SKILL
+        - 文档
+        - 清理
+        - 影视
+        - AI
+        - 设置
+        - 全局 / 其他
+    validations:
+      required: true
