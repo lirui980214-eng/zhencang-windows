@@ -72,12 +72,12 @@
 
 | | |
 | --- | --- |
-| ![首页](docs/images/readme/home.webp) | ![视频](docs/images/readme/video.webp) |
-| **首页** 九个板块入口 + 素材卡片墙 | **视频** 卡片带时长与分辨率，点开就地播放 |
-| ![音乐](docs/images/readme/music.webp) | ![清理](docs/images/readme/clean.webp) |
-| **音乐** 库内 25 首 + 右侧在线搜歌、调音入口 | **清理** 按盘扫重复文件，先看清再删 |
-| ![影视](docs/images/readme/anime.webp) | ![AI](docs/images/readme/ai.webp) |
-| **影视** 继续看、热门推荐，库内直接播 | **AI** 内嵌对话，已登录账号直接可用 |
+| ![视频](docs/images/readme/video.webp) | ![音乐](docs/images/readme/music.webp) |
+| **视频** 卡片带时长与分辨率，点开就地播放 | **音乐** 库内 25 首 + 右侧在线搜歌、调音入口 |
+| ![清理](docs/images/readme/clean.webp) | ![影视](docs/images/readme/anime.webp) |
+| **清理** 按盘扫重复文件，先看清再删 | **影视** 继续看、热门推荐，库内直接播 |
+| ![AI](docs/images/readme/ai.webp) | ![链接](docs/images/readme/links.webp) |
+| **AI** 内嵌对话，已登录账号直接可用 | **链接** 域名卡片，带封面与账号备注 |
 
 ## 音乐：库里的和网上的，一页听完
 
@@ -86,8 +86,6 @@
 - **调音入口**：右侧一键进帧藏调音，改完的音轨仍归到同一条素材。
 
 ## 网址、技能、文档，也别散着
-
-![链接板块：域名卡片与标签](docs/images/readme/links.webp)
 
 ![skill 板块：内置与自建分列，可检索全文](docs/images/readme/skill.webp)
 
