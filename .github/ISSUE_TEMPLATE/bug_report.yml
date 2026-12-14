@@ -1,0 +1,48 @@
+name: 问题反馈
+description: 装了打不开、某板块用不了、素材没入库——说清楚版本与复现步骤
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈。安装包、授权、续期这类问题请走官网 zhencang.xyz，这里只处理客户端本身的问题。
+  - type: input
+    id: version
+    attributes:
+      label: 帧藏版本
+      description: 设置里能看到，或安装目录的版本号
+      placeholder: 1.0.48
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Windows 版本
+      placeholder: Windows 11 23H2 x64
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: 发生了什么
+      description: 哪个板块、点了什么、期望看到什么、实际看到什么
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 打开视频板块
+        2. 点开某条素材
+        3. ...
+    validations:
+      required: false
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志（可选）
+      description: 安装目录下 data_home\logs\client.log 的末尾 50 行
+      render: text
+    validations:
+      required: false
