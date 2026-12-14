@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Diagnostics;
 using System.Drawing;
 using System.Globalization;
@@ -116,6 +116,18 @@ namespace ZhenCangHost
     {
         private readonly MainForm _form;
         public HostBridge(MainForm form) { _form = form; }
+        // 网页那边的 ✦ 浮球：打开 / 收起原生助手面板窗（网页层永远压不过影视浮窗，只能走原生）
+        public void AgentWindow(bool on)
+        {
+            if (_form.InvokeRequired) { _form.BeginInvoke(new Action<bool>(AgentWindow), on); return; }
+            _form.OpenAgentWindow(on);
+        }
+        // 网页那边的「显示 / 隐藏桌宠」：只动桌面那个小人，不退出程序
+        public void PetVisible(bool on)
+        {
+            if (_form.InvokeRequired) { _form.BeginInvoke(new Action<bool>(PetVisible), on); return; }
+            _form.SetPetVisible(on);
+        }
         public string MapRect(double x, double y, double w, double h)
         {
             if (_form.InvokeRequired)
@@ -153,6 +165,29 @@ namespace ZhenCangHost
         {
             if (_form.InvokeRequired) { _form.BeginInvoke(new Action(AppReady)); return; }
             _form.PageReady();
+        }
+        // 助手的对话状态同步给桌面桌宠：干活时踏步 + 思考脸，答完回到站立
+        public void PetState(string mode, string emotion, string act)
+        {
+            if (_form.InvokeRequired) { _form.BeginInvoke(new Action<string, string, string>(PetState), mode, emotion, act); return; }
+            _form.PetStateFromPage(mode, emotion, act);
+        }
+        // 助手面板展开 / 收起时，桌宠跟着趴到面板顶沿、或者放回桌面
+        public void PetAnchor(double x, double y, double w)
+        {
+            if (_form.InvokeRequired) { _form.BeginInvoke(new Action<double, double, double>(PetAnchor), x, y, w); return; }
+            _form.PetAnchorFromPage((int)Math.Round(x), (int)Math.Round(y), (int)Math.Round(w));
+        }
+        public void PetFree()
+        {
+            if (_form.InvokeRequired) { _form.BeginInvoke(new Action(PetFree)); return; }
+            _form.PetFreeFromPage();
+        }
+        // 换了桌宠形象，让宿主把旧图丢掉重读
+        public void PetReload()
+        {
+            if (_form.InvokeRequired) { _form.BeginInvoke(new Action(PetReload)); return; }
+            _form.PetReloadFromPage();
         }
     }
 
@@ -220,6 +255,11 @@ namespace ZhenCangHost
         private Process _node;
         private bool _nodeStarted;
         private bool _closing;
+        // 桌面桌宠：独立的分层窗口，不挂在主窗口上，主窗口最小化它也照走
+        private PetForm _pet;
+        private BallForm _ball;
+        private CoreWebView2Environment _env;
+        private AgentForm _agentWin;
         private int _port;
         private int _geometryTick;
         // 登录用的独立内核环境（主界面与登录链路共用同一个 profile，cookie 才共享）
@@ -397,6 +437,7 @@ namespace ZhenCangHost
             // 浏览器内核的初始化也扔到后台跟服务一起跑，别再排成一条队。
             Task<CoreWebView2Environment> envTask = CoreWebView2Environment.CreateAsync(null, profile, options);
             CoreWebView2Environment environment = await envTask;
+            _env = environment;
             await _web.EnsureCoreWebView2Async(environment);
             CoreWebView2 core = _web.CoreWebView2;
             core.Settings.IsStatusBarEnabled = false;
@@ -427,9 +468,156 @@ namespace ZhenCangHost
             if (!await serverReady) throw new Exception("本地服务没有就绪，请查看日志");
             core.Navigate(AppUrl());
             PublishGeometry();
+            StartPet();
             // 多音源在后台继续就绪，不挡着主界面打开
             WaitSources(nodeAlive);
             Log("native window ready");
+        }
+
+        /// 当前该用哪套立绘：data_home\data\pet_pack.txt 里记着角色包 id，空就是默认那套
+        private string ResolvePetDir()
+        {
+            string baseDir = Path.Combine(_root, "_internal", "web", "pet");
+            if (!Directory.Exists(baseDir))
+            {
+                baseDir = Path.Combine(_root, "web", "pet");   // 源码运行时直接读仓库里的图
+                if (!Directory.Exists(baseDir)) return null;
+            }
+            try
+            {
+                string f = Path.Combine(_root, "data_home", "data", "pet_pack.txt");
+                if (File.Exists(f))
+                {
+                    string id = File.ReadAllText(f).Trim();
+                    if (id.Length > 0)
+                    {
+                        string p = Path.Combine(baseDir, "packs", id);
+                        if (Directory.Exists(p)) return p;
+                    }
+                }
+            }
+            catch (Exception ex) { Log("pet pack read: " + ex.Message); }
+            return baseDir;
+        }
+
+        private void StartPet()
+        {
+            try
+            {
+                if (_pet != null) { _pet.Show(); return; }
+                string dir = ResolvePetDir();
+                if (dir == null) { Log("pet: 找不到立绘目录，跳过"); return; }
+                _pet = new PetForm(dir, Path.Combine(_root, "data_home", "data", "pet_avatar.png"),
+                                   OpenAgentPanel, delegate { Close(); }, Log, OpenPetChat);
+                _pet.Show();
+                _pet.BringToFront();
+                Log("pet ready " + dir);
+            }
+            catch (Exception ex) { Log("pet fail: " + ex.Message); }
+        }
+
+        /// 助手入口球：也从网页搬到原生层。影视那些浮窗是原生窗口，网页里的球再高 z-index 也会被盖。
+        private void StartBall()
+        {
+            try
+            {
+                if (_ball != null && !_ball.IsDisposed) { _ball.Show(); return; }
+                _ball = new BallForm(delegate { OpenAgentWindow(true); });
+                _ball.Show();
+                Log("ball ready");
+            }
+            catch (Exception ex) { Log("ball fail: " + ex.Message); }
+        }
+
+        /// 网页（或托盘/菜单）要求显示或收起桌面桌宠：不关进程，只是窗口显隐
+        public void SetPetVisible(bool on)
+        {
+            try
+            {
+                if (on) { StartPet(); if (_pet != null && !_pet.IsDisposed) { _pet.Show(); _pet.BringToFront(); } return; }
+                if (_pet != null && !_pet.IsDisposed) _pet.Hide();
+                Log("pet hidden");
+            }
+            catch (Exception ex) { Log("pet visible: " + ex.Message); }
+        }
+
+        /// 点桌宠 → 把帧藏叫出来并展开助手面板（主窗口最小化也拉回来）
+        private void OpenAgentPanel()
+        {
+            try
+            {
+                if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+                Show();
+                Activate();
+                // 助手面板走原生置顶窗：影视/B站/抖音/红果 那些子窗口再压，也压不到它
+                OpenAgentWindow(true);
+            }
+            catch (Exception ex) { Log("pet open: " + ex.Message); }
+        }
+
+        /// 助手面板的原生窗：和影视浮窗同一条原生层（TopMost），网页层永远压不到它
+        public void OpenAgentWindow(bool on, string tab = null)
+        {
+            try
+            {
+                if (!on)
+                {
+                    if (_agentWin != null && !_agentWin.IsDisposed) { _agentWin.Close(); _agentWin = null; }
+                    if (_web != null && _web.CoreWebView2 != null)
+                        _web.CoreWebView2.ExecuteScriptAsync("window.__zcCloseAgent&&window.__zcCloseAgent()");
+                    if (_ball != null && !_ball.IsDisposed) _ball.Show();
+                    return;
+                }
+                // 回到网页层的助手面板：主窗里铺面板，浮球照旧是网页里那颗 ✦
+                if (_web == null || _web.CoreWebView2 == null) { Log("agent panel: 页面还没就绪"); return; }
+                string js = string.IsNullOrEmpty(tab)
+                    ? "window.__zcOpenAgent&&window.__zcOpenAgent()"
+                    : "window.__zcOpenAgent&&window.__zcOpenAgent('" + tab + "')";
+                _web.CoreWebView2.ExecuteScriptAsync(js);
+                Log("agent panel open" + (tab == null ? "" : " tab=" + tab));
+            }
+            catch (Exception ex) { Log("agent panel: " + ex.Message); }
+        }
+
+        /// 双击桌宠 → 直接把面板摊开在「和它聊聊」那一页
+        private void OpenPetChat()
+        {
+            try
+            {
+                if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+                Show();
+                Activate();
+                // 桌宠双击要直接开到「和它聊聊」，同样走原生窗
+                OpenAgentWindow(true, "pet");
+            }
+            catch (Exception ex) { Log("pet chat: " + ex.Message); }
+        }
+
+        private void SetPetState(string mode, string emotion, string act)
+        {
+            if (_pet == null || _pet.IsDisposed) return;
+            _pet.SetPetState(mode, emotion, act);
+        }
+        // 给 HostBridge 用的公开入口（前端 chrome.webview.hostObjects.zcHost 调）
+        public void PetStateFromPage(string mode, string emotion, string act) { SetPetState(mode, emotion, act); }
+
+        public void PetAnchorFromPage(int x, int y, int w)
+        {
+            if (_pet == null || _pet.IsDisposed) return;
+            _pet.SetAnchor(x, y, w);
+        }
+
+        public void PetFreeFromPage()
+        {
+            if (_pet == null || _pet.IsDisposed) return;
+            _pet.ClearAnchor();
+        }
+
+        public void PetReloadFromPage()
+        {
+            if (_pet == null || _pet.IsDisposed) return;
+            string dir = ResolvePetDir();
+            if (!_pet.SetDir(dir)) _pet.Reload();   // 换了包就重读那套，没换就原地刷新
         }
 
         private async Task WaitSources(bool nodeAlive)
@@ -1081,6 +1269,11 @@ namespace ZhenCangHost
         {
             if (_closing) return;
             _closing = true;
+            if (_pet != null && !_pet.IsDisposed)
+            {
+                try { _pet.Close(); _pet.Dispose(); } catch (Exception) { }
+                _pet = null;
+            }
             if (_loginWatch != null) _loginWatch.Stop();
             HideLoginMask();
             _geometryTimer.Stop();
@@ -1223,6 +1416,124 @@ namespace ZhenCangHost
                 catch (Exception) { }   // 有文件被占用就跳过，下次启动再收
             }
             Log("profile 缓存回收 " + (freed / 1048576) + " MB（清理前 " + (total / 1048576) + " MB）");
+        }
+    }
+
+    /// 助手入口球：原生 56×56 小窗，TopMost，自己画（不依赖网页层，压不到）。
+    internal sealed class BallForm : Form
+    {
+        private readonly Action _click;
+        private bool _hot;
+
+        public BallForm(Action onClick)
+        {
+            _click = onClick;
+            FormBorderStyle = FormBorderStyle.None;
+            ShowInTaskbar = false;
+            TopMost = true;
+            StartPosition = FormStartPosition.Manual;
+            AutoScaleMode = AutoScaleMode.None;   // 不跟着字体/DPI 放大，否则 56 会变成 136
+            Rectangle wa = Screen.PrimaryScreen.WorkingArea;
+            const int S = 56;
+            Bounds = new Rectangle(wa.Right - S - 12, wa.Bottom - S - 12, S, S);
+            BackColor = Color.FromArgb(20, 22, 26);
+            Cursor = Cursors.Hand;
+            Load += delegate
+            {
+                Rectangle w2 = Screen.PrimaryScreen.WorkingArea;
+                Bounds = new Rectangle(w2.Right - S - 12, w2.Bottom - S - 12, S, S);
+            };
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer
+                | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+            using (var gp = new System.Drawing.Drawing2D.GraphicsPath())
+            {
+                gp.AddEllipse(0, 0, S, S);
+                Region = new Region(gp);
+            }
+            MouseEnter += delegate { _hot = true; Invalidate(); };
+            MouseLeave += delegate { _hot = false; Invalidate(); };
+            // 用 MouseDown 而不是 MouseUp：第一下点击常常先去激活窗口，MouseUp 会丢
+            MouseDown += delegate { if (_click != null) _click(); };
+        }
+
+        // 点了不抢焦点：它是桌面小挂件，激活会把正在编辑的窗口顶掉
+        protected override bool ShowWithoutActivation { get { return true; } }
+
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                CreateParams cp = base.CreateParams;
+                cp.ExStyle |= 0x08000000;   // WS_EX_NOACTIVATE
+                cp.ExStyle |= 0x00000080;   // WS_EX_TOOLWINDOW（不在 Alt+Tab 里）
+                return cp;
+            }
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            Rectangle r = new Rectangle(1, 1, Width - 3, Height - 3);
+            using (var b = new System.Drawing.Drawing2D.LinearGradientBrush(
+                r, Color.FromArgb(43, 47, 54), Color.FromArgb(18, 20, 24), 55f))
+                g.FillEllipse(b, r);
+            using (var p = new Pen(Color.FromArgb(_hot ? 235 : 140, 216, 165, 87), 1.4f))
+                g.DrawEllipse(p, r);
+            // 中心四角星（自己画，避免字体缺字符变成口）
+            float cx = Width / 2f, cy = Height / 2f, R = 9f, r2 = 2.4f;
+            PointF[] pts = {
+                new PointF(cx, cy - R), new PointF(cx + r2, cy - r2),
+                new PointF(cx + R, cy), new PointF(cx + r2, cy + r2),
+                new PointF(cx, cy + R), new PointF(cx - r2, cy + r2),
+                new PointF(cx - R, cy), new PointF(cx - r2, cy - r2)
+            };
+            using (var br = new SolidBrush(Color.FromArgb(216, 165, 87)))
+                g.FillPolygon(br, pts);
+        }
+    }
+
+    /// 助手面板的原生窗：独立 WebView2、TopMost，影视那些子窗口再压也压不到它。
+    /// 页面用 ?only=agent 打开：同一套 HTML，只留面板，主界面由 body.zca-only 藏掉。
+    internal sealed class AgentForm : Form
+    {
+        private readonly Microsoft.Web.WebView2.WinForms.WebView2 _web;
+        private readonly Action<string> _log;
+
+        public AgentForm(CoreWebView2Environment env, string url, IntPtr owner, Action<string> log, object bridge)
+        {
+            _log = log;
+            Text = "帧藏助手";
+            FormBorderStyle = FormBorderStyle.None;
+            ShowInTaskbar = false;
+            TopMost = true;
+            StartPosition = FormStartPosition.Manual;
+            Rectangle wa = Screen.PrimaryScreen.WorkingArea;
+            int w = 412, h = Math.Min(660, wa.Height - 80);
+            Bounds = new Rectangle(wa.Right - w - 18, Math.Max(wa.Top + 30, wa.Bottom - h - 18), w, h);
+            BackColor = Color.FromArgb(21, 24, 28);
+            _web = new Microsoft.Web.WebView2.WinForms.WebView2();
+            _web.Dock = DockStyle.Fill;
+            Controls.Add(_web);
+            Load += async delegate
+            {
+                try
+                {
+                    _log("agent load start");
+                    await _web.EnsureCoreWebView2Async(env);
+                    _log("agent web ready");
+                    var c = _web.CoreWebView2;
+                    c.Settings.AreDefaultContextMenusEnabled = false;
+                    c.Settings.IsStatusBarEnabled = false;
+                    // 面板窗也要挂 zcHost：设置页的「在桌面显示桌宠」、× 收起都靠它
+                    if (bridge != null) c.AddHostObjectToScript("zcHost", bridge);
+                    await c.AddScriptToExecuteOnDocumentCreatedAsync(
+                        "window.__ZC_NATIVE__=true;window.__ZC_OWNER__=" + owner.ToInt32() + ";");
+                    c.Navigate(url);
+                }
+                catch (Exception ex) { _log("agent web: " + ex.Message); }
+            };
+            FormClosed += delegate { _log("agent win closed"); };
         }
     }
 

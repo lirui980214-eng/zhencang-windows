@@ -107,6 +107,8 @@ namespace BiliHost
         private readonly System.Windows.Forms.Timer _watch;
         private readonly System.Windows.Forms.Timer _probe;
         private bool _ready;
+        // WebView2 还没就绪时收到的 NAV：先记下来，等就绪后直接跳过去（否则会被首页覆盖）
+        private string _pendingNav;
         private bool _docked;
         private bool _float;
         private bool _topmost;
@@ -431,7 +433,10 @@ namespace BiliHost
                 await c.AddScriptToExecuteOnDocumentCreatedAsync(DRAG_JS);
                 await c.AddScriptToExecuteOnDocumentCreatedAsync(RESUME_JS);
                 ImportCookies(c);
-                c.Navigate(_home);
+                string target = _pendingNav;
+                _pendingNav = null;
+                c.Navigate(string.IsNullOrEmpty(target) ? _home : target);
+                if (!string.IsNullOrEmpty(target)) Log("nav pending applied: " + target);
                 _ready = true;
                 Log("browser ready");
             }
@@ -1030,7 +1035,32 @@ namespace BiliHost
 
         public void Navigate(string url)
         {
-            if (_web.CoreWebView2 != null) _web.CoreWebView2.Navigate(url);
+            if (string.IsNullOrWhiteSpace(url)) return;
+            if (!_ready || _web.CoreWebView2 == null)
+            {
+                _pendingNav = url.Trim();
+                Log("nav queued: " + _pendingNav);
+                return;
+            }
+            _web.CoreWebView2.Navigate(url);
+        }
+
+        // 让 WebView2 自己把当前页面截成 PNG：GPU 合成的内容用 PrintWindow 抓不到，只能走这里。
+        private async void ShotPage(string path)
+        {
+            try
+            {
+                if (!_ready || _web.CoreWebView2 == null) { Log("shot not ready"); return; }
+                using (System.IO.FileStream fs = System.IO.File.Create(path))
+                {
+                    await _web.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, fs);
+                }
+                Log("shot saved " + path);
+            }
+            catch (Exception ex)
+            {
+                Log("shot failed: " + ex.Message);
+            }
         }
 
         public string StatusJson()
@@ -1099,6 +1129,9 @@ namespace BiliHost
                         return "OK";
                     case "NAV":
                         if (line.Length > 4) Navigate(line.Substring(4).Trim());
+                        return "OK";
+                    case "SHOT":
+                        if (line.Length > 5) ShotPage(line.Substring(5).Trim());
                         return "OK";
                     case "BACK":
                         if (_web.CoreWebView2 != null && _web.CoreWebView2.CanGoBack) _web.CoreWebView2.GoBack();

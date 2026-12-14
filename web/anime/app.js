@@ -1766,6 +1766,21 @@
       try { doSearch(); } catch (e) {}
       return;
     }
+    if (d && d.zc === 'anime-continue') {
+      // 助手说「继续看 XX」：先按名字翻「继续看」记录，有就直接续播到上次那一集那一秒；
+      // 没记录才退回搜索，让用户自己挑。
+      const q = String(d.q || '').trim();
+      const arr = hisGet();
+      const hit = q ? arr.find(x => (x.name || '').indexOf(q) >= 0) : arr[0];
+      if (hit && hit.id) {
+        try { playDirect(hit.id); } catch (e) {}
+        return;
+      }
+      const qi = $('q');
+      if (qi) qi.value = q;
+      try { doSearch(); } catch (e) {}
+      return;
+    }
     if (!d || d.zc !== 'music-play') return;
     pauseVideoOnly();
   });

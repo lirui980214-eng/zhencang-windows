@@ -1,5 +1,5 @@
 #define MyAppName "帧藏"
-#define MyAppVersion "1.0.48"
+#define MyAppVersion "1.0.53"
 #define MyAppExeName "ZhenCang.exe"
 #define MySourceDir "E:\视觉参考资产库"
 
@@ -24,7 +24,7 @@ PrivilegesRequiredOverridesAllowed=commandline dialog
 ; 在 InitializeWizard 里会改回默认目录。
 UsePreviousAppDir=yes
 OutputDir=D:\智能\帧藏
-OutputBaseFilename=帧藏_Setup_1.0.48
+OutputBaseFilename=帧藏_Setup_1.0.53
 SetupIconFile={#MySourceDir}\web\ZhenCang.ico
 UninstallDisplayIcon={app}\ZhenCang.exe
 Compression=lzma2/max
@@ -63,6 +63,8 @@ Source: "{#MySourceDir}\tools\bili-host\Microsoft.Web.WebView2.WinForms.dll"; De
 Source: "{#MySourceDir}\tools\bili-host\WebView2Loader.dll"; DestDir: "{app}\tools\bili-host"; Flags: ignoreversion
 Source: "{#MySourceDir}\tools\zed-dock\ZedDock.exe"; DestDir: "{app}\tools\zed-dock"; Flags: ignoreversion
 Source: "{#MySourceDir}\tools\douyin\*.js"; DestDir: "{app}\tools\douyin"; Flags: ignoreversion
+Source: "{#MySourceDir}\tools\zcsync\zcsync.js"; DestDir: "{app}\tools\zcsync"; Flags: ignoreversion
+Source: "{#MySourceDir}\tools\zcsync\zcsync.vbs"; DestDir: "{app}\tools\zcsync"; Flags: ignoreversion
 Source: "{#MySourceDir}\tools\anime-republic\*"; DestDir: "{app}\tools\anime-republic"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#MySourceDir}\lx-sources\*.js"; DestDir: "{app}\lx-sources"; Flags: ignoreversion
 Source: "{#MySourceDir}\lx-sources\*.bat"; DestDir: "{app}\lx-sources"; Flags: ignoreversion
@@ -72,9 +74,11 @@ Source: "{#MySourceDir}\tools\warmup.ps1"; DestDir: "{app}\tools"; Flags: ignore
 [Icons]
 Name: "{autoprograms}\帧藏"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; IconFilename: "{app}\ZhenCang.ico"; AppUserModelID: "ZhenCang.Client"
 Name: "{autodesktop}\帧藏"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; IconFilename: "{app}\ZhenCang.ico"; AppUserModelID: "ZhenCang.Client"
+Name: "{userstartup}\帧藏-标签文件夹同步"; Filename: "{sys}\wscript.exe"; Parameters: "//B ""{app}\tools\zcsync\zcsync.vbs"""; WorkingDir: "{app}"; Flags: createonlyiffileexists
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "启动帧藏"; WorkingDir: "{app}"; Flags: nowait postinstall unchecked
+Filename: "{sys}\wscript.exe"; Parameters: "//B ""{app}\tools\zcsync\zcsync.vbs"""; Description: "启动标签文件夹同步"; Flags: nowait postinstall runhidden skipifsilent unchecked
 
 [Code]
 var
@@ -303,4 +307,3 @@ begin
     else MsgBox('检测到素材目录无法安全移动，因此未强制删除程序目录。请备份素材后手动清理。', mbInformation, MB_OK);
   end;
 end;
-

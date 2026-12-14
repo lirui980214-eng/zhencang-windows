@@ -1,0 +1,432 @@
+{
+  "version": "1.0 · 2026-12-11",
+  "thresholdGB": 15,
+  "rules": [
+    {
+      "id": "temp",
+      "name": "系统临时文件",
+      "paths": [
+        "%TEMP%"
+      ],
+      "mode": "contents",
+      "tier": "primary",
+      "rebuild": true,
+      "minMB": 20,
+      "apps": [],
+      "why": "程序运行时生成的临时文件。删掉不影响任何设置，正在被占用的会自动跳过。"
+    },
+    {
+      "id": "jianying-cache",
+      "name": "剪映缓存",
+      "paths": [
+        "%LOCALAPPDATA%/JianyingPro/User Data/Cache"
+      ],
+      "mode": "contents",
+      "tier": "primary",
+      "rebuild": true,
+      "minMB": 50,
+      "apps": [
+        "JianyingPro.exe"
+      ],
+      "why": "预览与特效缓存，草稿和工程文件不在这里。删掉后下次剪辑会重新生成，第一次打开稍慢。"
+    },
+    {
+      "id": "gradle-cache",
+      "name": "Gradle 依赖缓存",
+      "paths": [
+        "~/.gradle/caches"
+      ],
+      "mode": "contents",
+      "tier": "primary",
+      "rebuild": true,
+      "minMB": 50,
+      "apps": [
+        "java.exe",
+        "javaw.exe",
+        "studio64.exe"
+      ],
+      "why": "构建时下载的依赖包。删掉后下次构建会重新下载，代码与配置不受影响。"
+    },
+    {
+      "id": "npm-cache",
+      "name": "npm 缓存",
+      "paths": [
+        "%LOCALAPPDATA%/npm-cache"
+      ],
+      "mode": "contents",
+      "tier": "primary",
+      "rebuild": true,
+      "minMB": 20,
+      "apps": [
+        "node.exe"
+      ],
+      "why": "npm 下载过的包副本。删掉后重新安装依赖会再下一次。"
+    },
+    {
+      "id": "pip-cache",
+      "name": "pip 缓存",
+      "paths": [
+        "%LOCALAPPDATA%/pip/cache"
+      ],
+      "mode": "contents",
+      "tier": "primary",
+      "rebuild": true,
+      "minMB": 20,
+      "apps": [
+        "python.exe"
+      ],
+      "why": "pip 下载的安装包副本。删掉不影响已安装的库。"
+    },
+    {
+      "id": "crashdumps",
+      "name": "崩溃转储文件",
+      "paths": [
+        "%LOCALAPPDATA%/CrashDumps"
+      ],
+      "mode": "contents",
+      "tier": "primary",
+      "rebuild": true,
+      "minMB": 10,
+      "apps": [],
+      "why": "程序崩溃时留下的转储。除非要排查崩溃原因，否则可以直接清。"
+    },
+    {
+      "id": "chrome-cache",
+      "name": "Chrome 网页缓存",
+      "paths": [
+        "%LOCALAPPDATA%/Google/Chrome/User Data/Default/Cache",
+        "%LOCALAPPDATA%/Google/Chrome/User Data/Default/Code Cache"
+      ],
+      "mode": "contents",
+      "tier": "primary",
+      "rebuild": true,
+      "minMB": 10,
+      "apps": [
+        "chrome.exe"
+      ],
+      "why": "网页图片与脚本缓存。不动书签、密码、登录状态，只是下次打开网页慢一点。"
+    },
+    {
+      "id": "edge-cache",
+      "name": "Edge 网页缓存",
+      "paths": [
+        "%LOCALAPPDATA%/Microsoft/Edge/User Data/Default/Cache",
+        "%LOCALAPPDATA%/Microsoft/Edge/User Data/Default/Code Cache"
+      ],
+      "mode": "contents",
+      "tier": "primary",
+      "rebuild": true,
+      "minMB": 10,
+      "apps": [
+        "msedge.exe"
+      ],
+      "why": "网页图片与脚本缓存。不动书签、密码、登录状态。"
+    },
+    {
+      "id": "playwright-browsers",
+      "name": "Playwright 浏览器",
+      "paths": [
+        "%LOCALAPPDATA%/ms-playwright"
+      ],
+      "mode": "contents",
+      "tier": "optional",
+      "rebuild": true,
+      "minMB": 50,
+      "apps": [],
+      "why": "自动化测试用的浏览器副本，体积很大。删掉后跑测试前要重新下载一次。"
+    },
+    {
+      "id": "everything-index",
+      "name": "Everything 索引",
+      "paths": [
+        "%LOCALAPPDATA%/Everything"
+      ],
+      "mode": "contents",
+      "tier": "optional",
+      "rebuild": true,
+      "minMB": 30,
+      "apps": [
+        "Everything.exe"
+      ],
+      "why": "本地搜索索引。删掉后 Everything 会从头重建一次索引，搜索才恢复。"
+    },
+    {
+      "id": "wechat-log",
+      "name": "微信运行日志",
+      "paths": [
+        "%APPDATA%/Tencent/xwechat/log"
+      ],
+      "mode": "contents",
+      "tier": "primary",
+      "rebuild": true,
+      "minMB": 50,
+      "apps": [
+        "WeChat.exe",
+        "Weixin.exe"
+      ],
+      "why": "微信的运行日志，不包含聊天记录和文件。删掉不影响任何消息，建议先退出微信再清。"
+    },
+    {
+      "id": "trae-cache",
+      "name": "Trae 编辑器缓存",
+      "paths": [
+        "%APPDATA%/Trae CN/Cache",
+        "%APPDATA%/Trae CN/CachedData"
+      ],
+      "mode": "contents",
+      "tier": "primary",
+      "rebuild": true,
+      "minMB": 20,
+      "apps": [
+        "Trae CN.exe"
+      ],
+      "why": "编辑器界面的网页缓存与预编译缓存。不动工程文件、不动插件配置。"
+    },
+    {
+      "id": "baidunetdisk-cache",
+      "name": "百度网盘缓存",
+      "paths": [
+        "%APPDATA%/baidunetdisk/Cache"
+      ],
+      "mode": "contents",
+      "tier": "primary",
+      "rebuild": true,
+      "minMB": 10,
+      "apps": [
+        "BaiduNetdisk.exe"
+      ],
+      "why": "网盘客户端的界面缓存，不含已下载的文件。"
+    },
+    {
+      "id": "firefox-cache",
+      "name": "Firefox 浏览器缓存",
+      "paths": [
+        "%LOCALAPPDATA%/Mozilla/Firefox/Profiles/*/cache2"
+      ],
+      "mode": "contents",
+      "tier": "primary",
+      "rebuild": true,
+      "minMB": 50,
+      "apps": [],
+      "why": "Firefox 的网页缓存，每个配置文件一份。删掉后网页会重新加载重建，书签、登录、历史都不在这里。"
+    },
+    {
+      "id": "npx-cache",
+      "name": "npx 临时包",
+      "paths": [
+        "%LOCALAPPDATA%/npm-cache/_npx"
+      ],
+      "mode": "contents",
+      "tier": "primary",
+      "rebuild": true,
+      "minMB": 50,
+      "apps": [],
+      "why": "npx 每次临时下载的包，删掉后下次用到会重新下载。"
+    },
+    {
+      "id": "yarn-cache",
+      "name": "Yarn 缓存",
+      "paths": [
+        "%LOCALAPPDATA%/Yarn/Cache"
+      ],
+      "mode": "contents",
+      "tier": "primary",
+      "rebuild": true,
+      "minMB": 50,
+      "apps": [],
+      "why": "Yarn 的下载缓存，删掉后安装依赖会重新下载。"
+    },
+    {
+      "id": "pnpm-store",
+      "name": "pnpm 存储",
+      "paths": [
+        "%LOCALAPPDATA%/pnpm-store"
+      ],
+      "mode": "contents",
+      "tier": "primary",
+      "rebuild": true,
+      "minMB": 100,
+      "apps": [],
+      "why": "pnpm 的包存储，删掉后安装依赖会重新下载。"
+    },
+    {
+      "id": "uv-cache",
+      "name": "uv 缓存",
+      "paths": [
+        "%LOCALAPPDATA%/uv/cache"
+      ],
+      "mode": "contents",
+      "tier": "primary",
+      "rebuild": true,
+      "minMB": 50,
+      "apps": [],
+      "why": "uv 安装 Python 包时的下载缓存，删掉会重新下载。"
+    },
+    {
+      "id": "maven-repo",
+      "name": "Maven 本地仓库",
+      "paths": [
+        "~/.m2/repository"
+      ],
+      "mode": "contents",
+      "tier": "optional",
+      "rebuild": true,
+      "minMB": 200,
+      "apps": [],
+      "why": "Maven 下载下来的依赖包，删掉后构建会重新下载。构建频繁的机器会慢一阵，所以放在需你决定档。"
+    },
+    {
+      "id": "cargo-cache",
+      "name": "Cargo 下载缓存",
+      "paths": [
+        "~/.cargo/registry/cache",
+        "~/.cargo/registry/src"
+      ],
+      "mode": "contents",
+      "tier": "primary",
+      "rebuild": true,
+      "minMB": 100,
+      "apps": [],
+      "why": "Rust 依赖的下载与解包缓存，删掉后 cargo build 会重新拉取。"
+    },
+    {
+      "id": "go-build",
+      "name": "Go 编译缓存",
+      "paths": [
+        "%LOCALAPPDATA%/go-build"
+      ],
+      "mode": "contents",
+      "tier": "primary",
+      "rebuild": true,
+      "minMB": 100,
+      "apps": [],
+      "why": "Go 的编译产物缓存，删掉后下次编译会重新生成，代码不受影响。"
+    },
+    {
+      "id": "vscode-cache",
+      "name": "VS Code 缓存",
+      "paths": [
+        "%APPDATA%/Code/Cache",
+        "%APPDATA%/Code/CachedData",
+        "%APPDATA%/Code/GPUCache"
+      ],
+      "mode": "contents",
+      "tier": "primary",
+      "rebuild": true,
+      "minMB": 50,
+      "apps": [],
+      "why": "VS Code 的界面与扩展缓存，删掉后重开会重建，设置与插件配置不在里面。"
+    },
+    {
+      "id": "cursor-cache",
+      "name": "Cursor 缓存",
+      "paths": [
+        "%APPDATA%/Cursor/Cache",
+        "%APPDATA%/Cursor/CachedData",
+        "%APPDATA%/Cursor/GPUCache"
+      ],
+      "mode": "contents",
+      "tier": "primary",
+      "rebuild": true,
+      "minMB": 50,
+      "apps": [],
+      "why": "Cursor 的界面与扩展缓存，删掉后重开会重建，账号与项目不受影响。"
+    },
+    {
+      "id": "jetbrains-cache",
+      "name": "JetBrains IDE 缓存",
+      "paths": [
+        "%LOCALAPPDATA%/JetBrains/*/caches"
+      ],
+      "mode": "contents",
+      "tier": "primary",
+      "rebuild": true,
+      "minMB": 100,
+      "apps": [],
+      "why": "IntelliJ / PyCharm / WebStorm 的索引与编译缓存，删掉后首次打开会重建索引，项目文件不动。"
+    },
+    {
+      "id": "puppeteer-browsers",
+      "name": "Puppeteer 浏览器",
+      "paths": [
+        "%LOCALAPPDATA%/puppeteer",
+        "%USERPROFILE%/.cache/puppeteer"
+      ],
+      "mode": "whole",
+      "tier": "primary",
+      "rebuild": true,
+      "minMB": 100,
+      "apps": [],
+      "why": "Puppeteer 下载的内置浏览器，删掉后下次跑脚本会重新下载。"
+    },
+    {
+      "id": "doubao-cli-log",
+      "name": "豆包命令行日志",
+      "paths": [
+        "%LOCALAPPDATA%/doubao_cli/logs"
+      ],
+      "mode": "contents",
+      "tier": "optional",
+      "rebuild": true,
+      "minMB": 50,
+      "apps": [],
+      "why": "豆包命令行工具的运行日志，删掉不影响使用，只是排障记录没了。"
+    }
+  ],
+  "protected": [
+    "~/.ssh",
+    "~/.gnupg",
+    "~/.config",
+    "~/.claude",
+    "~/.codex",
+    "~/.cache",
+    "~/.purrge",
+    "~/.agents",
+    "~/.workbuddy",
+    "~/.trae-cn",
+    "~/.dws",
+    "%LOCALAPPDATA%/DoubaoWork",
+    "%APPDATA%/DoubaoWork",
+    "%LOCALAPPDATA%/ZhenCang",
+    "%LOCALAPPDATA%/Microsoft",
+    "%APPDATA%/Microsoft",
+    "%LOCALAPPDATA%/Android",
+    "%APPDATA%/QQ",
+    "%APPDATA%/Tencent/xwechat",
+    "%APPDATA%/Tencent/QQ",
+    "%APPDATA%/baidunetdisk",
+    "%LOCALAPPDATA%/Kingsoft",
+    "%APPDATA%/kingsoft",
+    "%LOCALAPPDATA%/Tencent",
+    "%SystemRoot%",
+    "%ProgramFiles%",
+    "%ProgramFiles(x86)%",
+    "%ProgramData%"
+  ],
+  "exempt": [
+    "%LOCALAPPDATA%/Microsoft/Edge/User Data/Default/Cache",
+    "%LOCALAPPDATA%/Microsoft/Edge/User Data/Default/Code Cache",
+    "%APPDATA%/Tencent/xwechat/log",
+    "%APPDATA%/baidunetdisk/Cache",
+    "~/.gradle/caches"
+  ],
+  "largeScan": {
+    "fileMinMB": 500,
+    "dirMinMB": 1024,
+    "dirRoots": [
+      "~/Downloads",
+      "~/Desktop",
+      "~/Documents",
+      "~/Videos",
+      "~/Music",
+      "~/Pictures"
+    ],
+    "dirDepth": 2,
+    "excludeUnder": [
+      "~/AppData",
+      "~/OneDrive",
+      "~/AppData/Local",
+      "~/AppData/Roaming"
+    ]
+  }
+}

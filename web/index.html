@@ -5,8 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>帧藏</title>
 <link rel="icon" type="image/png" href="/static/favicon.png">
-<link rel="stylesheet" href="/static/style.css?v=202612101945">
+<link rel="stylesheet" href="/static/style.css?v=202612142020">
 <link rel="stylesheet" href="/static/clean.css?v=202612042038">
+<link rel="stylesheet" href="/static/disk.css?v=202612132330">
+<link rel="stylesheet" href="/static/agent.css?v=202612112120">
 </head>
 <body>
 <div id="updBar" hidden></div>
@@ -74,6 +76,7 @@
 
 <!-- 调音抽屉：v1.9 调音台整块装进来，音频图直接挂到播放条那块 <audio> 上；点抽屉外收起 -->
 <aside id="tuneDrawer" class="tuneDrawer">
+  <button id="tuneClose" class="tuneClose" type="button" title="收起调音台（Esc）">✕</button>
   <div class="tuneBody">
     <iframe id="tuneFrame" title="帧藏调音台" src="about:blank"></iframe>
   </div>
@@ -148,6 +151,12 @@
      右：整组保留规则 + 组内文件网格（逐张 保留/删除）
      底：全局已标记 → 移动到 / 永久删除 / 移入回收站 -->
 <section id="cleanPane" class="panelPane" hidden>
+  <div class="clModeBar" id="clModeBar">
+    <button class="on" type="button" data-mode="dup">查重</button>
+    <button type="button" data-mode="disk">腾空间</button>
+    <span class="clModeHint" id="clModeHint">找出重复文件，每组留一份</span>
+  </div>
+  <div id="clDupWrap" class="clDupWrap">
   <div class="clWrap">
     <aside class="clLeft">
       <div class="clPanel">
@@ -260,6 +269,119 @@
     </section>
   </div>
   <div class="clProgressBar"><i id="clBar"></i><span id="clProgText"></span></div>
+  </div>
+
+  <!-- 腾空间：两页（概览 / 审查）。扫描只读，删除走勾选 + 二次确认
+       没有设置页：检查频率、提醒冷却固定在后端；规则库与保护名单随客户端发布，也在后端；
+       AI 的权限边界不在界面展示，三条规则写死在后端 disk/boundary.py -->
+  <section id="dkWrap" class="dkWrap" hidden>
+    <div class="dkTop">
+      <div class="dkNav" id="dkNav">
+        <button class="on" type="button" data-page="home">概览</button>
+        <button type="button" data-page="review">审查</button>
+      </div>
+      <div class="dkTopRight">
+        <span class="dkPill" id="dkGuardPill">守护 —</span>
+        <span class="dkTopMeta" id="dkTopMeta">—</span>
+      </div>
+    </div>
+
+    <div class="dkBody">
+      <!-- ========== 概览 ========== -->
+      <div class="dkPage on" data-page="home">
+        <div class="dkHomeTop">
+          <div class="dkDrives" id="dkDrives"></div>
+        </div>
+
+        <div class="dkHomeBottom">
+          <div class="dkGuardHero">
+            <div class="dkHeroLeft">
+              <div class="dkHeroPill" id="dkHeroPill">—</div>
+              <div class="dkHeroTitle" id="dkHeroTitle">—</div>
+              <div class="dkHeroText" id="dkHeroText">—</div>
+              <div class="dkRowGap">
+                <button class="dkBtn" id="dkGuardToggle" type="button">暂停守护</button>
+              </div>
+            </div>
+            <div class="dkRing">
+              <div class="dkRingInner"><b id="dkRingNum">—</b><span>下次检查</span></div>
+            </div>
+          </div>
+
+          <div class="dkCard">
+            <div class="dkCardHead">AI 引擎<em>接上才会干活</em></div>
+            <div class="dkEngList" id="dkEngList"></div>
+            <p class="dkCardText" id="dkEngNote">—</p>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ========== 审查 ========== -->
+      <div class="dkPage" data-page="review">
+        <div class="dkReview">
+          <aside class="dkRevLeft">
+            <div class="clPanel">
+              <div class="clPanelHead">本次扫描</div>
+              <div class="dkQuad tight">
+                <div class="dkStatNum"><b id="dkStPrimary">0</b><span>可直接清理</span></div>
+                <div class="dkStatNum"><b id="dkStOptional">0</b><span>需你决定</span></div>
+                <div class="dkStatNum"><b id="dkStKeep">0</b><span>不清理</span></div>
+              </div>
+              <div class="dkReclaim"><b id="dkStReclaim">0 B</b><span>可直接释放</span></div>
+              <div class="dkOptLine" id="dkStOptLine"></div>
+              <div class="clHint dkLimHint" id="dkLimited" hidden></div>
+              <div class="dkSelLine">
+                <span>已选 <b id="dkSelCnt">0</b> 项</span>
+                <span id="dkSelSize">0 B</span>
+              </div>
+              <button class="dkSelAll" id="dkSelAll" type="button">全选可直接清理</button>
+              <div class="dkTrashRow">
+                <span id="dkTrashTxt">回收站 —</span>
+                <button class="clMini" id="dkTrashBtn" type="button" disabled>清空</button>
+              </div>
+            </div>
+            <div class="clPanel dkScanCard">
+              <div class="clPanelHead dkScanHead">快速扫描<em>10~30 秒</em></div>
+              <p class="dkCardText">按规则库查已知缓存与应用缓存、自动发现已装软件、扫大文件与大文件夹。只读，不动任何东西。</p>
+              <button class="dkBtn" id="dkScan" type="button">开始扫描</button>
+              <div class="dkMiniBar"><i id="dkBar"></i></div>
+              <div class="dkMiniText" id="dkProgText">待扫描</div>
+            </div>
+          </aside>
+
+          <main class="dkRevMid">
+            <div class="clTabs" id="dkTabs">
+              <button class="on" type="button" data-tab="all">全部 <i id="dkCntAll">0</i></button>
+              <button type="button" data-tab="primary">可直接清理 <i id="dkCntPrimary">0</i></button>
+              <button type="button" data-tab="optional">需你决定 <i id="dkCntOptional">0</i></button>
+              <button type="button" data-tab="keep">不清理 <i id="dkCntKeep">0</i></button>
+            </div>
+            <div class="clSearchRow">
+              <input class="clSearch" id="dkSearch" placeholder="搜索名称或路径…" autocomplete="off">
+            </div>
+            <div class="dkList" id="dkList"></div>
+            <div class="dkFoot" id="dkFoot">还没扫描过</div>
+          </main>
+
+          <section class="dkRevRight">
+            <div class="dkDetailHead">
+              <div class="dkDetailTop"><b id="dkTitle">选一项看详情</b><span id="dkSub"></span></div>
+              <div class="dkDetailMeta" id="dkMeta">左边列表里点一项</div>
+            </div>
+            <div class="dkDetail" id="dkDetail"></div>
+            <div class="dkDetailBar">
+              <span class="dkMarkText" id="dkMarkText">勾选左侧方框，选择要删除的项</span>
+              <button class="dkBtn ghost sm" id="dkReveal" type="button" disabled>定位</button>
+              <button class="dkBtn danger sm" id="dkClean" type="button" disabled>永久删除</button>
+            </div>
+          </section>
+        </div>
+        <div class="dkProgBar"><i id="dkProg"></i><span id="dkProgText2"></span></div>
+      </div>
+
+    </div>
+  </section>
 </section>
 
 <div id="sentinel" class="sentinel"></div>
@@ -436,6 +558,11 @@
   <div class="modalBox">
     <div class="modalHead"><span id="upHead">上传图片</span><button id="upClose" class="iconBtn">✕</button></div>
     <div class="modalBody">
+      <div id="upModeRow" class="upModeRow" hidden>
+        <label class="upModeOpt"><input type="radio" name="upmode" value="copy" checked> 复制进来（保留原文件，推荐）</label>
+        <label class="upModeOpt"><input type="radio" name="upmode" value="move"> 移动进来（删除原文件）</label>
+      </div>
+      <div id="upModeWarn" class="upModeWarn" hidden>选「移动」后，入库成功会删除这些原文件，删了不进回收站。</div>
       <div id="upBlkFile" class="upFileBlk">
         <input type="file" id="upFiles" multiple accept="image/*" hidden>
         <div id="upStage" class="upStage">
@@ -595,6 +722,11 @@
         <div class="migBar"><i id="migFill"></i></div>
       </div>
       <div class="hintTxt">换目录会把旧文件按原来的分类和文件夹一起搬过去（例如「音乐\常听」里的文件仍在新目录的同名文件夹里）；已经入库的条目会跟着更新指向。</div>
+      <div class="setSec">
+        <div class="setSecTitle">界面</div>
+        <label class="setRow"><input type="checkbox" id="showExtras"> 显示「影视」入口（默认关）</label>
+        <div class="hintTxt">影视是独立的在线聚合模块，和素材库没有数据关联。关掉后顶部不再出现影视页签，要看的时候回来勾上。</div>
+      </div>
       <button id="storageSave" class="btn wide" type="button">保存目录</button>
     </div>
   </div>
@@ -677,10 +809,13 @@
     <iframe id="fmFrame" src="about:blank" title="面板"></iframe>
   </div>
 </div>
-<script src="/static/app.js?v=202612101745"></script>
+<script src="/static/app.js?v=202612142050"></script>
 <script src="/static/clean.js?v=202612042038"></script>
+<script src="/static/disk.js?v=202612132415"></script>
+<script src="/static/agent.js?v=202612140110"></script>
 </body>
 </html>
+
 
 
 

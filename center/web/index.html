@@ -4,11 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>帧藏 · 视觉参考资产库 — 本地素材管理 + 动漫影视</title>
-<meta name="description" content="帧藏是给动画、短剧、漫剧创作者用的视觉参考资产库：图片、视频、音乐、链接、skill 五类素材统一入库，三层标签检索，库内直看直播，素材不出本机。">
+<meta name="description" content="帧藏是给动画、短剧、漫剧创作者用的本地视觉参考资产库：图片、视频、音乐、链接、skill、文档统一入库，三层标签检索，标签即文件夹，另有空间管理、AI 助手与桌宠、影视浏览，素材不出本机。">
+<link rel="canonical" href="https://zhencang.xyz/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="帧藏 · 视觉参考资产库">
-<meta property="og:description" content="本地素材统一入库、三级标签检索、库内直看直播，另有动漫影视、在线搜歌、视频解析与清理去重。">
+<meta property="og:description" content="本地素材统一入库、三级标签检索、库内直看直播，另有动漫影视、在线搜歌、视频解析、空间管理与 AI 助手。">
+<meta property="og:url" content="https://zhencang.xyz/">
+<meta property="og:site_name" content="帧藏">
 <meta property="og:image" content="https://zhencang.xyz/img/home.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="帧藏 · 视觉参考资产库">
+<meta name="twitter:description" content="本地素材统一入库、三级标签检索、空间管理与 AI 助手，给动画、短剧、漫剧创作者。">
+<meta name="twitter:image" content="https://zhencang.xyz/img/home.jpg">
+<meta name="theme-color" content="#0d0f12">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ff8a3d'/%3E%3Ctext x='16' y='23' font-size='18' font-family='sans-serif' font-weight='bold' text-anchor='middle' fill='%231a1206'%3E帧%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="/site.css">
 </head>
@@ -21,9 +29,14 @@
     <a href="#features">能力</a>
     <a href="#screens">界面</a>
     <a href="#modules">板块</a>
-    <a href="#changelog">更新</a>
+    <a href="#safety">安全</a>
+    <a href="#download">下载</a>
     <a href="#faq">常见问题</a>
   </div>
+  <a class="btn sm gh" href="https://github.com/lirui980214-eng/zhencang-windows" target="_blank" rel="noopener" aria-label="GitHub 仓库">
+    <svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M12 2a10 10 0 00-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1.01.07 1.54 1.04 1.54 1.04.9 1.53 2.36 1.09 2.94.83.09-.66.35-1.09.64-1.34-2.22-.25-4.55-1.11-4.55-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.02a9.5 9.5 0 015.02 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.38.2 2.4.1 2.65.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.85v2.74c0 .27.18.58.69.48A10 10 0 0012 2z"/></svg>
+    <span>GitHub</span>
+  </a>
   <a class="btn sm" href="/login" id="navLogin">登录</a>
   <a class="btn primary sm" href="/download">下载</a>
 </div></nav>
@@ -33,26 +46,34 @@
   <div class="grid">
     <div class="hero-copy">
       <div class="eyebrow"><i></i>Windows 客户端 · 本地运行 · 素材不上传</div>
-      <h1>把散落在硬盘里的素材<br>变成一座<em>能用的</em>资产库</h1>
-      <p class="lede">给动画、短剧、漫剧创作者的参考素材工作台：入库、打标、检索、对照播放一步到位，
-        连动漫影视、在线搜歌、视频解析也收在同一个窗口里。</p>
+      <h1>硬盘里几万张参考<br>找一张要<em>翻多久</em>？</h1>
+      <p class="lede">帧藏把它们收进一座能用的资产库：入库、打标、检索、对照播放一步到位，
+        动漫影视、在线搜歌、视频解析也都在同一个窗口里。</p>
       <div class="cta">
         <a class="btn primary" id="dlBtn" href="/download">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 21h16"/></svg>
           下载 Windows 客户端
         </a>
-        <a class="btn" href="/register">免费注册</a>
+        <a class="btn" href="https://github.com/lirui980214-eng/zhencang-windows" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M12 2a10 10 0 00-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1.01.07 1.54 1.04 1.54 1.04.9 1.53 2.36 1.09 2.94.83.09-.66.35-1.09.64-1.34-2.22-.25-4.55-1.11-4.55-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.02a9.5 9.5 0 015.02 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.38.2 2.4.1 2.65.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.85v2.74c0 .27.18.58.69.48A10 10 0 0012 2z"/></svg>
+          GitHub 仓库
+        </a>
+        <a class="lnk" href="/register">第一次用？先免费注册 →</a>
       </div>
       <div class="dlmeta" id="dlMeta">正在读取最新版本…</div>
+      <a class="pill" id="verPill" href="#changelog"><b id="pillVer">最新版</b><span id="pillNote"></span><i>更新日志 →</i></a>
       <div class="chips">
         <span class="chip">Win 10 / 11 · x64</span>
         <span class="chip">五类素材统一索引</span>
-        <span class="chip">内置播放内核</span>
         <span class="chip">九大板块开箱可用</span>
       </div>
     </div>
     <div class="hero-shot">
-      <div class="shot-frame"><img src="/img/home.jpg" alt="帧藏主界面：素材卡片墙" fetchpriority="high"></div>
+      <div class="shot-frame"><img src="/img/home.webp?v=20261211e" onerror="if(!this.dataset.f){this.dataset.f=1;this.src=this.src.replace('.webp','.jpg')}else if(!this.dataset.r){this.dataset.r=1;this.src=this.src.split('?')[0]+'?r='+Date.now()}" alt="帧藏主界面：素材卡片墙" fetchpriority="high"></div>
+      <div class="float-card">
+        <img src="/img/float-agent.webp?v=20261211e" onerror="if(!this.dataset.f){this.dataset.f=1;this.src=this.src.replace('.webp','.jpg')}else if(!this.dataset.r){this.dataset.r=1;this.src=this.src.split('?')[0]+'?r='+Date.now()}" alt="内置助手：说一句，库里就有">
+        <span>说一句，库里就有</span>
+      </div>
     </div>
   </div>
 </div></header>
@@ -61,7 +82,7 @@
   <div class="stat"><b>5<span>类</span></b><p>图片 / 视频 / 音乐 / 链接 / skill 统一入库</p></div>
   <div class="stat"><b>3<span>层</span></b><p>总标签 · 副标签 · 子标签，逐层筛到镜头</p></div>
   <div class="stat"><b>0<span>上传</span></b><p>素材、封面、进度全部留在本机硬盘</p></div>
-  <div class="stat"><b>9<span>板块</span></b><p>素材库之外还有影视、音乐、清理与 AI</p></div>
+  <div class="stat"><b>9<span>板块</span></b><p>素材库之外还有空间管理、助手与影视</p></div>
 </div></section>
 
 <section class="sec" id="features"><div class="wrap">
@@ -69,6 +90,11 @@
     <div class="kicker">Capabilities</div>
     <h2>做片子最耗时间的不是软件，是找参考</h2>
     <p>把「翻十个文件夹找一张图」变成「输一个词，几秒定位」。</p>
+  </div>
+  <div class="steps reveal">
+    <div class="step"><b>01</b><h4>装好客户端</h4><p>安装包自带运行环境，Win 10 / 11 的 64 位机器解压就能开，不用另装 Python 或浏览器组件。</p></div>
+    <div class="step"><b>02</b><h4>指给它几个文件夹</h4><p>把散在各个盘的素材目录指过去，封面、时长、分辨率自动识别。原文件不动，只建索引。</p></div>
+    <div class="step"><b>03</b><h4>打标，然后只管搜</h4><p>三层标签叠着筛，几千条里几秒翻到那一张；找参考的时间省下来，留给片子本身。</p></div>
   </div>
   <div class="features">
     <div class="fcard reveal">
@@ -98,8 +124,8 @@
     </div>
     <div class="fcard reveal">
       <div class="ficon"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/><circle cx="18" cy="17" r="2.5"/></svg></div>
-      <h3>清理与去重</h3>
-      <p>多个盘一起扫，按文件指纹找重复，同组只留一份，省出来的空间立即可见；扫描范围随你指定。</p>
+      <h3>空间管理 · 清理与去重</h3>
+      <p>多个盘一起扫，按文件指纹找重复，同组只留一份；规则库查缓存与腾空间，接入 AI 引擎还能给清理建议。</p>
     </div>
     <div class="fcard reveal">
       <div class="ficon"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h10M7 13h6"/></svg></div>
@@ -109,7 +135,12 @@
     <div class="fcard reveal">
       <div class="ficon"><svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg></div>
       <h3>AI 板块</h3>
-      <p>窗口里就能唤出对话助手，豆包 / 扣子 / DeepSeek 可切，查资料、写文案、推提示词不用另开浏览器。</p>
+      <p>窗口里就能唤出对话助手，还有陪你干活的桌面桌宠；豆包 / 扣子 / DeepSeek 可切，查资料、写文案、推提示词不用另开浏览器。</p>
+    </div>
+    <div class="fcard reveal">
+      <div class="ficon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7a2 2 0 012-2h5l2 2h7a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg></div>
+      <h3>标签即文件夹</h3>
+      <p>创建、切换或修改用途与标签时，磁盘目录同步整理；素材库内检索方便，在资源管理器里也按标签找得到。</p>
     </div>
     <div class="fcard reveal">
       <div class="ficon"><svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 018 0v3"/><circle cx="12" cy="15" r="1.6"/></svg></div>
@@ -123,21 +154,57 @@
   <div class="sec-head reveal">
     <div class="kicker">Interface</div>
     <h2>界面长这样</h2>
-    <p>不是概念图，是客户端里的真实界面：素材卡片墙、播放条、影视首页。</p>
+    <p>不是概念图。按你干活时的顺序，挑五处最常用的看。</p>
   </div>
-  <div class="shots">
-    <div class="shot wide reveal">
-      <img src="/img/video.jpg" alt="视频素材卡片墙" loading="lazy">
-      <div class="cap"><b>素材卡片墙</b><span>封面、时长、分辨率一眼看清；按类型、用途、项目逐层筛选，卡片可拖动排序。</span></div>
+  <div class="stories">
+    <div class="story reveal">
+      <div class="story-img"><img loading="lazy" src="/img/video.webp?v=20261211f" onerror="if(!this.dataset.f){this.dataset.f=1;this.src=this.src.replace('.webp','.jpg')}else if(!this.dataset.r){this.dataset.r=1;this.src=this.src.split('?')[0]+'?r='+Date.now()}" alt="视频卡片墙与链接解析"></div>
+      <div class="story-txt">
+        <div class="story-no">01 — 收进来</div>
+        <h3>先把参考丢进去</h3>
+        <p>图片、视频、音乐、链接、skill、文档统一入库。粘贴抖音 / 快手 / B站 链接回车就解析，首帧自动做封面。</p>
+      </div>
     </div>
-    <div class="shot reveal">
-      <img src="/img/music.jpg" alt="音乐板块与播放条" loading="lazy">
-      <div class="cap"><b>音乐板块</b><span>点卡片就播，底部播放条带滚动歌词；音质、下载、播放列表都在手边。</span></div>
+    <div class="story rev reveal">
+      <div class="story-img"><img loading="lazy" src="/img/music-agent.webp?v=20261211f" onerror="if(!this.dataset.f){this.dataset.f=1;this.src=this.src.replace('.webp','.jpg')}else if(!this.dataset.r){this.dataset.r=1;this.src=this.src.split('?')[0]+'?r='+Date.now()}" alt="助手在库里优先命中原曲"></div>
+      <div class="story-txt">
+        <div class="story-no">02 — 找得到</div>
+        <h3>说一句，库里就有了</h3>
+        <p>「我想听夜曲」——库里有就直接播，没有才联网搜。不用先点搜索框，也不用看搜索结果。</p>
+      </div>
     </div>
-    <div class="shot reveal">
-      <img src="/img/anime.jpg" alt="影视板块动漫首页" loading="lazy">
-      <div class="cap"><b>影视板块</b><span>继续看、热门推荐直接铺在首页，点开就播，不用另找片源。</span></div>
+    <div class="story reveal">
+      <div class="story-img"><img loading="lazy" src="/img/docs.webp?v=20261211f" onerror="if(!this.dataset.f){this.dataset.f=1;this.src=this.src.replace('.webp','.jpg')}else if(!this.dataset.r){this.dataset.r=1;this.src=this.src.split('?')[0]+'?r='+Date.now()}" alt="文档与 HTML 设定集预览"></div>
+      <div class="story-txt">
+        <div class="story-no">03 — 边看边干</div>
+        <h3>设定集直接在里面翻</h3>
+        <p>HTML 设定集、拍摄角度手册、风格导图，客户端里直接预览；旁边就是助手，问到哪翻到哪。</p>
+      </div>
     </div>
+    <div class="story rev reveal">
+      <div class="story-img"><img loading="lazy" src="/img/clean.webp?v=20261211f" onerror="if(!this.dataset.f){this.dataset.f=1;this.src=this.src.replace('.webp','.jpg')}else if(!this.dataset.r){this.dataset.r=1;this.src=this.src.split('?')[0]+'?r='+Date.now()}" alt="查重与清理"></div>
+      <div class="story-txt">
+        <div class="story-no">04 — 清空间</div>
+        <h3>多盘同扫，同组留一份</h3>
+        <p>按内容指纹认重复，分组给你看，选完还要过五道闸才真删，删前能看影响。</p>
+      </div>
+    </div>
+    <div class="story reveal">
+      <div class="story-img"><img loading="lazy" src="/img/anime.webp?v=20261211f" onerror="if(!this.dataset.f){this.dataset.f=1;this.src=this.src.replace('.webp','.jpg')}else if(!this.dataset.r){this.dataset.r=1;this.src=this.src.split('?')[0]+'?r='+Date.now()}" alt="影视板块动漫首页"></div>
+      <div class="story-txt">
+        <div class="story-no">05 — 看完就播</div>
+        <h3>动漫、影视、抖音同一个窗口</h3>
+        <p>继续看、热门推荐、集数表都在首页；进度记着，下次接着那一集。</p>
+      </div>
+    </div>
+  </div>
+  <div class="strip reveal">
+    <div class="strip-item"><img loading="lazy" src="/img/music.webp?v=20261211f" onerror="if(!this.dataset.f){this.dataset.f=1;this.src=this.src.replace('.webp','.jpg')}else if(!this.dataset.r){this.dataset.r=1;this.src=this.src.split('?')[0]+'?r='+Date.now()}" alt="音乐板块"><span>音乐</span></div>
+    <div class="strip-item"><img loading="lazy" src="/img/links.webp?v=20261211f" onerror="if(!this.dataset.f){this.dataset.f=1;this.src=this.src.replace('.webp','.jpg')}else if(!this.dataset.r){this.dataset.r=1;this.src=this.src.split('?')[0]+'?r='+Date.now()}" alt="链接收藏"><span>链接</span></div>
+    <div class="strip-item"><img loading="lazy" src="/img/skill.webp?v=20261211f" onerror="if(!this.dataset.f){this.dataset.f=1;this.src=this.src.replace('.webp','.jpg')}else if(!this.dataset.r){this.dataset.r=1;this.src=this.src.split('?')[0]+'?r='+Date.now()}" alt="skill 归档"><span>skill</span></div>
+    <div class="strip-item"><img loading="lazy" src="/img/ai.webp?v=20261211f" onerror="if(!this.dataset.f){this.dataset.f=1;this.src=this.src.replace('.webp','.jpg')}else if(!this.dataset.r){this.dataset.r=1;this.src=this.src.split('?')[0]+'?r='+Date.now()}" alt="AI 板块"><span>AI</span></div>
+    <div class="strip-item"><img loading="lazy" src="/img/film.webp?v=20261211f" onerror="if(!this.dataset.f){this.dataset.f=1;this.src=this.src.replace('.webp','.jpg')}else if(!this.dataset.r){this.dataset.r=1;this.src=this.src.split('?')[0]+'?r='+Date.now()}" alt="影视续播"><span>影视续播</span></div>
+    <div class="strip-item"><img loading="lazy" src="/img/douyin.webp?v=20261211f" onerror="if(!this.dataset.f){this.dataset.f=1;this.src=this.src.replace('.webp','.jpg')}else if(!this.dataset.r){this.dataset.r=1;this.src=this.src.split('?')[0]+'?r='+Date.now()}" alt="抖音板块"><span>抖音</span></div>
   </div>
 </div></section>
 
@@ -154,9 +221,62 @@
     <div class="mod reveal"><b>链接</b><span>收藏网址、封面、账号密码备注</span></div>
     <div class="mod reveal"><b>skill</b><span>SKILL.md 归档，随手检索技能说明</span></div>
     <div class="mod reveal"><b>文档</b><span>拍摄角度、风格导图这类说明卡片</span></div>
-    <div class="mod reveal"><b>清理</b><span>按盘扫重复文件，同组留一份</span></div>
+    <div class="mod reveal"><b>空间管理</b><span>查重、缓存扫描与腾空间，AI 可给建议</span></div>
     <div class="mod reveal"><b>影视</b><span>动漫与影视片源浏览、追更、播放内核</span></div>
     <div class="mod reveal"><b>AI</b><span>内嵌对话，查资料写文案不切窗口</span></div>
+  </div>
+</div></section>
+
+<section class="sec" id="safety"><div class="wrap">
+  <div class="sec-head reveal">
+    <div class="kicker">Safety</div>
+    <h2>它不会碰你的原片</h2>
+    <p>扫描只读，删除只在你勾选确认之后发生；程序没有自作主张的权力。</p>
+  </div>
+  <div class="safes">
+    <div class="safe reveal">
+      <div class="sicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 6h7l2 2h7v11H4z"/><path d="M9 15l2 2 4-4"/></svg></div>
+      <h3>原文件不动，只建索引</h3>
+      <p>扫描只读大小、位置、时长，不复制也不移动。库删掉、客户端卸掉，硬盘里的片子还是原样。</p>
+    </div>
+    <div class="safe reveal">
+      <div class="sicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 018 0v3"/><circle cx="12" cy="15" r="1.5"/></svg></div>
+      <h3>真删要过五道闸</h3>
+      <p>去重结果先分组给你看，勾选后还要过内容校验，默认进回收站，删之前能预览影响范围。</p>
+    </div>
+    <div class="safe reveal">
+      <div class="sicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="6" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="9" r="1"/><circle cx="7" cy="17" r="1"/></svg></div>
+      <h3>云端只有账号</h3>
+      <p>索引、封面、播放进度、账号密码备注都在本机；服务器只记账号、设备绑定和授权到期时间。</p>
+    </div>
+  </div>
+</div></section>
+
+<section class="sec" id="download"><div class="wrap">
+  <div class="sec-head reveal">
+    <div class="kicker">Download</div>
+    <h2>装上，三分钟能用</h2>
+    <p>一个安装包，不用另装 Python 或浏览器组件；装完素材自己往里放。</p>
+  </div>
+  <div class="dlcard reveal">
+    <div class="dlmain">
+      <div class="dlver"><b id="dlVer">v1.0.53</b><span id="dlDate">2026-12-14</span></div>
+      <div class="dlmetas">
+        <span id="dlSize">255 MB</span><i>·</i><span>Win 10 / 11 · 64 位</span><i>·</i><span id="dlCount">已下载 0 次</span>
+      </div>
+      <div class="dlacts">
+        <a class="btn primary" href="/download">下载 Windows 客户端</a>
+        <a class="btn" href="#changelog">看更新内容</a>
+      </div>
+      <div class="dlsha"><span>SHA256</span><code id="dlSha">读取中…</code><button class="mini" id="shaCopy" type="button">复制</button></div>
+    </div>
+    <div class="dlsteps">
+      <ol>
+        <li><b>双击安装包</b><span>下载下来直接运行，装完桌面和托盘都有入口。</span></li>
+        <li><b>Windows 可能拦一下</b><span>点「更多信息」→「仍要运行」。个人作品没买代码签名证书，只问这一次。</span></li>
+        <li><b>注册登录，然后建库</b><span>邮箱注册，登录后把素材目录指给它，封面和时长会自动识别。</span></li>
+      </ol>
+    </div>
   </div>
 </div></section>
 
@@ -246,6 +366,16 @@
       '当前版本 v'+d.version+' · '+fmtSize(d.size)+' · 点一下直接下载';
     var fv=document.getElementById('footVer');
     if(fv) fv.textContent='帧藏 v'+d.version+' · 视觉参考资产库';
+    var dv=document.getElementById('dlVer'); if(dv) dv.textContent='v'+d.version;
+    var ds=document.getElementById('dlSize'); if(ds) ds.textContent=fmtSize(d.size);
+    var dh=document.getElementById('dlSha'); if(dh) dh.textContent=d.sha256||'—';
+    var pv=document.getElementById('pillVer'); if(pv) pv.textContent='v'+d.version;
+    var copy=document.getElementById('shaCopy');
+    if(copy&&d.sha256){copy.addEventListener('click',function(){
+      navigator.clipboard.writeText(d.sha256).then(function(){
+        copy.textContent='已复制'; setTimeout(function(){copy.textContent='复制'},1600);
+      }).catch(function(){copy.textContent='手动选中复制'});
+    });}
   }).catch(function(){});
 
   fetch('/api/auth/me',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(d){
@@ -258,6 +388,11 @@
   fetch('/api/releases',{cache:'no-store'}).then(function(r){return r.json()}).then(function(d){
     var box=document.getElementById('logBox');
     if(!d||!d.items||!d.items.length){ box.innerHTML='<div class="log-empty">还没有发布记录。</div>'; return; }
+    var first=d.items[0];
+    var dd=document.getElementById('dlDate'); if(dd&&first.published_at) dd.textContent=String(first.published_at).slice(0,10);
+    var dc=document.getElementById('dlCount'); if(dc) dc.textContent='已下载 '+(first.count||0)+' 次';
+    var pn=document.getElementById('pillNote');
+    if(pn&&first.published_at) pn.textContent='· '+String(first.published_at).slice(0,10)+' 发布';
     var html='';
     d.items.slice(0,6).forEach(function(it){
       var day=(it.published_at||'').slice(0,10);

@@ -339,6 +339,17 @@ app.include_router(_clean_api.build_router(
     check_auth, cur_user, lambda: str(LIB_ROOT), lambda: db.DATA_DIR, _clean_item_paths))
 
 
+# 腾空间（磁盘清理）：扫描只读，删除入口在下一阶段的 gate 里单独接
+import disk_api as _disk_api
+app.include_router(_disk_api.build_router(
+    check_auth, lambda: str(LIB_ROOT), lambda: db.DATA_DIR))
+
+
+# AI 引擎偏好：开关与连接信息落盘，不碰素材库
+import pulse_api as _pulse_api
+app.include_router(_pulse_api.build_router(check_auth, lambda: db.DATA_DIR))
+
+
 # 到期锁定页：整站所有功能停用，只留「退出登录」。管理员续费后下次刷新自动恢复。
 _LOCK_HTML = """<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8">
@@ -887,6 +898,10 @@ EMBED_SITES = {
     # 里面嵌 https 的扣子 iframe 也算不安全上下文（嵌套上下文要所有祖先都可信），会报「服务器异常 crypto.randomUUID is not a function」，
     # 所以扣子也改走独立宿主窗口（顶层窗口 https，安全上下文成立）
     "coze":     {"name": "扣子", "home": "https://www.coze.cn/", "port": 8859, "data": "profile-coze", "strict": False},
+    # 网页板块：库里任何一条「链接」都可以在帧藏里直接看，不弹系统浏览器。
+    # 首页先落在本机的深色空页（不跑外网、不闪别人的首页），随后 NAV 到目标站。
+    "web":      {"name": "网页", "home_path": "/static/web_blank.html",
+                 "port": 8864, "data": "profile-web", "strict": False},
 }
 
 ANIME_EXE = os.path.join(_tool_dir("anime-republic"), "dmghg.exe")

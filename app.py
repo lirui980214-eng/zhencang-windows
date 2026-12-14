@@ -11,8 +11,9 @@ from zc_core import app  # noqa: F401  app 实例在共享层创建（含静态�
 from zc_core import *  # noqa: F401,F403  启动初始化要用共享层的配置与工具
 
 from routers import auth, docs, film, items, license, media, music, proxy, settings, video
+from routers import agent as agent_router
 
-for _m in (license, auth, media, items, docs, settings, music, video, film, proxy):
+for _m in (license, auth, media, items, docs, settings, music, video, film, proxy, agent_router):
     app.include_router(_m.router)
 
 # ---------------------------------------------------------------- 动漫网页版

@@ -5,14 +5,35 @@
 from PyInstaller.utils.hooks import collect_all
 
 _datas = [('web', 'web'), ('data/anime_yh', 'data/anime_yh'),
-          ('tools/ds-gateway/certs', 'tools/ds-gateway/certs')]
+                # 腾空间规则库是运行时读的，必须跟着包进 _internal\disk\
+          ('disk/rules_win.json', 'disk')]
 _binaries = []
 _hiddenimports = [
     'cache_gc',
     'clean_api',
+    'disk_api',
+    'disk',
+    'disk.config',
+    'disk.boundary',
+    'disk.scan',
+    'disk.tier',
+    'disk.gate',
+    'disk.discover',
+    # AI 引擎：判断（pulse）+ 接口（pulse_api）
+    'pulse',
+    'pulse_api',
     'ds_gateway',
     'multipart',
     'python_multipart',
+    # 内置助手：routers/agent.py 静态 import，这里再兜一层，防止分析漏掉子模块
+    'agent',
+    'agent.api',
+    'agent.core',
+    'agent.groups',
+    'agent.llm',
+    'agent.secrets',
+    'agent.tools',
+    'routers.agent',
     'uvicorn.logging',
     'uvicorn.loops.auto',
     'uvicorn.loops.asyncio',

@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>帧藏桌宠</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="./css/style.css?v=2026121111">
+</head>
+<body>
+  <div id="stage"><img id="pet" alt="桌宠"></div>
+  <div id="bubble"></div>
+  <div id="menu">
+    <button data-cmd="top">置顶</button>
+    <button data-cmd="reset">还原大小</button>
+    <button data-cmd="set">设置</button>
+    <button data-cmd="close">关闭</button>
+  </div>
+  <div id="bar">
+    <button data-state="idle">待机</button>
+    <button data-state="walking">走</button>
+    <button data-state="running">跑</button>
+    <button data-act="blink">眨眼</button>
+    <button data-act="stretch">伸懒腰</button>
+    <button data-act="jump">蹦一下</button>
+    <button data-act="chin">托腮</button>
+    <button data-act="bored">抱膝</button>
+    <button data-state="talking">说话</button>
+    <button data-state="angrily">生气</button>
+    <button data-state="sleeping">睡</button>
+    <input id="sayText" placeholder="输入一句让它念出来…">
+    <button id="sayBtn">念</button>
+  </div>
+
+  <script src="./js/animation.js?v=2026121111"></script>
+  <script src="./js/state.js?v=2026121111"></script>
+  <script>
+  (function () {
+    var stage = document.getElementById('stage');
+    var petImg = document.getElementById('pet');
+    var bubble = document.getElementById('bubble');
+    var menu = document.getElementById('menu');
+    var bar = document.getElementById('bar');
+
+    var params = new URLSearchParams(location.search);
+    var pack = params.get('pack') || '';
+    var baseDir = pack ? './packs/' + pack + '/' : './';
+    // 仅独立验收用：?bg=1 铺一层中性底，方便看透明边缘有没有白边
+    if (params.get('bg')) document.body.style.background = 'radial-gradient(120% 90% at 50% 100%, #3a3d46 0%, #202227 60%, #16171b 100%)';
+
+    var anim = new PetAnim(baseDir, petImg);
+    var machine = new PetState(anim, {
+      onChange: function (st) {
+        Array.prototype.forEach.call(bar.querySelectorAll('button[data-state]'), function (b) {
+          b.classList.toggle('on', b.getAttribute('data-state') === st);
+        });
+        document.documentElement.setAttribute('data-pet-state', st);
+      }
+    });
+    anim.onFrame = function (name) { petImg.setAttribute('data-frame', name); };
+
+    /* ---------- 尺寸与位置 ---------- */
+    var baseH = 300, scale = 1;
+    function apply() {
+      petImg.style.height = Math.round(baseH * scale) + 'px';
+    }
+    apply();
+
+    var dragging = false, sx = 0, sy = 0, ox = 0, oy = 0;
+    stage.addEventListener('mousedown', function (e) {
+      if (e.button !== 0) return;
+      dragging = true;
+      var r = stage.getBoundingClientRect();
+      sx = e.clientX; sy = e.clientY;
+      ox = r.left; oy = r.top;
+      stage.style.left = ox + 'px';
+      stage.style.top = oy + 'px';
+      stage.style.bottom = 'auto';
+      stage.style.transform = 'none';
+      document.documentElement.classList.add('dragging');
+      e.preventDefault();
+    });
+    window.addEventListener('mousemove', function (e) {
+      if (!dragging) return;
+      var nx = ox + (e.clientX - sx), ny = oy + (e.clientY - sy);
+      stage.style.left = nx + 'px';
+      stage.style.top = ny + 'px';
+    });
+    window.addEventListener('mouseup', function () {
+      if (!dragging) return;
+      dragging = false;
+      document.documentElement.classList.remove('dragging');
+    });
+
+    // 滚轮缩放（以角色底部为基准，不跑位）
+    window.addEventListener('wheel', function (e) {
+      e.preventDefault();
+      scale = Math.min(2.2, Math.max(0.5, scale + (e.deltaY < 0 ? 0.08 : -0.08)));
+      apply();
+    }, { passive: false });
+
+    /* ---------- 右键菜单 ---------- */
+    window.addEventListener('contextmenu', function (e) {
+      e.preventDefault();
+      menu.classList.add('show');
+      menu.style.left = Math.min(e.clientX, innerWidth - 160) + 'px';
+      menu.style.top = Math.min(e.clientY, innerHeight - 150) + 'px';
+      machine.once('chin', 2200);
+    });
+    window.addEventListener('click', function () { menu.classList.remove('show'); });
+    menu.addEventListener('click', function (e) {
+      var cmd = e.target.getAttribute('data-cmd');
+      if (!cmd) return;
+      e.stopPropagation();
+      menu.classList.remove('show');
+      if (cmd === 'top') {
+        // 真嵌入时交给宿主窗口；纯网页里只提示
+        if (window.chrome && chrome.webview && chrome.webview.hostObjects && chrome.webview.hostObjects.zcHost) {
+          try { chrome.webview.hostObjects.zcHost.PetBringTop(); } catch (x) {}
+        } else { say('已经是最前面啦'); }
+      } else if (cmd === 'reset') { scale = 1; apply(); }
+      else if (cmd === 'set') {
+        var h = window.chrome && chrome.webview && chrome.webview.hostObjects && chrome.webview.hostObjects.zcHost;
+        if (h && h.OpenAgentPanel) { try { h.OpenAgentPanel(); } catch (x) {} }
+        else { say('设置入口只在帧藏里有效'); }
+      } else if (cmd === 'close') {
+        var h2 = window.chrome && chrome.webview && chrome.webview.hostObjects && chrome.webview.hostObjects.zcHost;
+        if (h2 && h2.PetHide) { try { h2.PetHide(); } catch (x) {} } else { say('这里关不了，得在帧藏里关'); }
+      }
+    });
+
+    /* ---------- 气泡 + TTS ---------- */
+    var bubbleTimer = null;
+    function bubbleShow(text) {
+      bubble.textContent = text;
+      bubble.classList.add('show');
+      placeBubble();
+      clearTimeout(bubbleTimer);
+      bubbleTimer = setTimeout(function () { bubble.classList.remove('show'); }, 5200);
+    }
+    function placeBubble() {
+      var r = stage.getBoundingClientRect();
+      bubble.style.left = Math.max(8, Math.min(r.left + r.width / 2 - 160, innerWidth - 440)) + 'px';
+      bubble.style.top = Math.max(8, r.top - bubble.offsetHeight - 14) + 'px';
+    }
+    window.addEventListener('resize', placeBubble);
+
+    var voice = null;
+    function pickVoice() {
+      var vs = window.speechSynthesis ? speechSynthesis.getVoices() : [];
+      for (var i = 0; i < vs.length; i++) {
+        if (/zh[-_]CN|Chinese|Huihui|Yaoyao|Kangkang/i.test(vs[i].lang + ' ' + vs[i].name)) { voice = vs[i]; break; }
+      }
+    }
+    if (window.speechSynthesis) {
+      pickVoice();
+      speechSynthesis.onvoiceschanged = pickVoice;
+    }
+
+    /** 说一句：气泡逐字 + 中文 TTS + 说话状态，结束回待机 */
+    function say(text, opt) {
+      if (!text) return;
+      opt = opt || {};
+      bubbleShow('');
+      machine.set('talking');
+      var i = 0;
+      var typer = setInterval(function () {
+        bubble.textContent = text.slice(0, ++i);
+        if (i >= text.length) clearInterval(typer);
+      }, Math.max(40, 900 / Math.max(1, text.length / 6)));
+
+      var done = function () {
+        clearInterval(typer);
+        bubble.textContent = text;
+        if (machine.state === 'talking') machine.set('idle');
+      };
+      if (!window.speechSynthesis) { setTimeout(done, Math.max(1200, text.length * 55)); return; }
+      try { speechSynthesis.cancel(); } catch (e) {}
+      var u = new SpeechSynthesisUtterance(text);
+      u.lang = 'zh-CN';
+      u.rate = clampNum(opt.rate || 1.05, 0.6, 1.6);
+      u.pitch = clampNum(opt.pitch || 1.05, 0.6, 1.6);
+      u.volume = clampNum(opt.volume || 1, 0, 1);
+      if (voice) u.voice = voice;
+      u.onend = done;
+      u.onerror = done;
+      speechSynthesis.speak(u);
+    }
+    function clampNum(v, a, b) { v = Number(v); return v < a ? a : (v > b ? b : v); }
+
+    document.getElementById('sayBtn').onclick = function () {
+      var t = document.getElementById('sayText').value.trim();
+      if (t) say(t);
+    };
+    document.getElementById('sayText').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') document.getElementById('sayBtn').click();
+    });
+
+    /* ---------- 演示条 ---------- */
+    bar.addEventListener('click', function (e) {
+      var st = e.target.getAttribute('data-state');
+      var ac = e.target.getAttribute('data-act');
+      if (st) { machine.set(st); if (st === 'talking') say('我在呢，你说。'); }
+      if (ac) machine.once(ac, ac === 'stretch' ? 2800 : 1200);
+    });
+
+    /* ---------- 包切换 ---------- */
+    function loadPacks() {
+      fetch('/api/pet/packs').then(function (r) { return r.json(); }).then(function (d) {
+        if (!d || !d.packs) return;
+        var sel = document.createElement('select');
+        sel.style.cssText = 'padding:5px 8px;border-radius:8px;border:1px solid rgba(255,255,255,.16);background:rgba(30,31,36,.86);color:#dcdce2;font:12px "Microsoft YaHei"';
+        d.packs.forEach(function (p) {
+          var o = document.createElement('option');
+          o.value = p.id; o.textContent = p.name;
+          if (p.id === (pack || '')) o.selected = true;
+          sel.appendChild(o);
+        });
+        sel.onchange = function () {
+          pack = sel.value;
+          anim.setBase(pack ? './packs/' + pack + '/' : './');
+          machine.set('idle', { force: true });
+        };
+        bar.appendChild(sel);
+      }).catch(function () {});
+    }
+
+    window.addEventListener('load', function () { machine.start(); loadPacks(); placeBubble(); });
+    // 页内快捷：空格切待机，双击眨眼
+    window.addEventListener('keydown', function (e) {
+      if (e.code === 'Space') { machine.set('idle'); e.preventDefault(); }
+    });
+    petImg.addEventListener('dblclick', function () { machine.once('jump', 900); });
+
+    // 真嵌入时的宿主通信（独立网页里无宿主，静默跳过）
+    window.PetSay = say;
+    window.PetSet = function (s) { machine.set(s); };
+  })();
+  </script>
+</body>
+</html>
