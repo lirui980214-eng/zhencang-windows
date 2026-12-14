@@ -144,7 +144,11 @@ CREATE TABLE IF NOT EXISTS releases(
   sha256 TEXT DEFAULT '',
   notes TEXT DEFAULT '',
   published_at TEXT,
-  count INTEGER DEFAULT 0
+  count INTEGER DEFAULT 0,
+  hot_filename TEXT DEFAULT '',
+  hot_path TEXT DEFAULT '',
+  hot_size INTEGER DEFAULT 0,
+  hot_sha256 TEXT DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS download_logs(
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -193,6 +197,10 @@ def _migrate(c):
     add("users", "used_at", "TEXT DEFAULT ''")          # 首次真正使用（心跳）的时间，奖励就发这一次
     add("invites", "owner", "INTEGER DEFAULT 0")        # 这张邀请码是谁的
     add("invites", "note", "TEXT DEFAULT ''")
+    add("releases", "hot_filename", "TEXT DEFAULT ''")
+    add("releases", "hot_path", "TEXT DEFAULT ''")
+    add("releases", "hot_size", "INTEGER DEFAULT 0")
+    add("releases", "hot_sha256", "TEXT DEFAULT ''")
     c.commit()
     for r in c.execute("SELECT id FROM users WHERE ref_code IS NULL OR ref_code=''").fetchall():
         ref_code_for(c, r["id"])
@@ -351,6 +359,7 @@ class AdminRelease(BaseModel):
     version: str
     path: Optional[str] = ""
     notes: Optional[str] = ""
+    hot_path: Optional[str] = ""
 
 
 def cur_user(request: Request):
@@ -422,6 +431,21 @@ def p_account():
 @app.get("/admin")
 def p_admin():
     return page("admin.html")
+
+
+@app.get("/site.css")
+def p_site_css():
+    return page("site.css")
+
+
+@app.get("/img/{name}")
+def p_img(name: str):
+    if not re.match(r"^[A-Za-z0-9_.-]+\.(jpg|jpeg|png|webp|svg)$", name):
+        raise HTTPException(404, "图片不存在")
+    p = os.path.join(WEB_DIR, "img", name)
+    if not os.path.isfile(p):
+        raise HTTPException(404, "图片不存在")
+    return FileResponse(p, headers={"Cache-Control": "public, max-age=604800"})
 
 
 @app.get("/style.css")
@@ -721,6 +745,10 @@ def sign(rid: int, exp: int) -> str:
     msg = ("%d:%d" % (rid, exp)).encode()
     return hmac.new(secret(), msg, hashlib.sha256).hexdigest()[:32]
 
+def sign_hot(rid: int, exp: int) -> str:
+    msg = ("hot:%d:%d" % (rid, exp)).encode()
+    return hmac.new(secret(), msg, hashlib.sha256).hexdigest()[:32]
+
 
 def latest_release(c):
     return c.execute("SELECT * FROM releases ORDER BY id DESC LIMIT 1").fetchone()
@@ -752,9 +780,18 @@ def api_update(ver: str = ""):
         latest = r["version"] or ""
         has = _ver_tuple(latest) > _ver_tuple(ver)
         exp = int(time.time()) + DL_TTL
-        return {"ok": True, "has_new": has, "latest": latest, "current": ver,
-                "size": r["size"], "sha256": r["sha256"], "notes": r["notes"],
-                "url": "/dl?rid=%d&exp=%d&sig=%s" % (r["id"], exp, sign(r["id"], exp))}
+        hot_ok = bool(r["hot_path"] and os.path.isfile(r["hot_path"]))
+        out = {"ok": True, "has_new": has, "latest": latest, "current": ver,
+               "size": r["size"], "sha256": r["sha256"], "notes": r["notes"],
+               "hot_available": hot_ok,
+               "url": "/dl?rid=%d&exp=%d&sig=%s" % (r["id"], exp, sign(r["id"], exp))}
+        if hot_ok:
+            out.update({
+                "hot_url": "/dlhot?rid=%d&exp=%d&sig=%s" % (r["id"], exp, sign_hot(r["id"], exp)),
+                "hot_size": r["hot_size"] or 0,
+                "hot_sha256": r["hot_sha256"] or "",
+            })
+        return out
     finally:
         c.close()
 
@@ -763,7 +800,8 @@ def api_update(ver: str = ""):
 def api_releases():
     c = conn()
     try:
-        rows = c.execute("SELECT id,version,filename,size,notes,published_at,count FROM releases"
+        rows = c.execute("SELECT id,version,filename,size,notes,published_at,count,"
+                         "hot_filename,hot_size,hot_sha256 FROM releases"
                          " ORDER BY id DESC LIMIT 30").fetchall()
         return {"ok": True, "items": [dict(r) for r in rows]}
     finally:
@@ -779,8 +817,15 @@ def api_dl_latest(request: Request):
             raise HTTPException(404, "还没有发布任何版本")
         exp = int(time.time()) + DL_TTL
         url = "/dl?rid=%d&exp=%d&sig=%s" % (r["id"], exp, sign(r["id"], exp))
-        return {"ok": True, "version": r["version"], "size": r["size"], "sha256": r["sha256"],
-                "notes": r["notes"], "url": url, "expires_in": DL_TTL}
+        hot_ok = bool(r["hot_path"] and os.path.isfile(r["hot_path"]))
+        out = {"ok": True, "version": r["version"], "size": r["size"], "sha256": r["sha256"],
+               "notes": r["notes"], "url": url, "expires_in": DL_TTL, "hot_available": hot_ok}
+        if hot_ok:
+            out.update({
+                "hot_url": "/dlhot?rid=%d&exp=%d&sig=%s" % (r["id"], exp, sign_hot(r["id"], exp)),
+                "hot_size": r["hot_size"] or 0, "hot_sha256": r["hot_sha256"] or "",
+            })
+        return out
     finally:
         c.close()
 
@@ -811,6 +856,26 @@ def dl(rid: int, exp: int, sig: str, request: Request):
         if not r:
             raise HTTPException(404, "版本不存在")
         return _serve_release(c, r, request)
+    finally:
+        c.close()
+
+@app.get("/dlhot")
+def dlhot(rid: int, exp: int, sig: str, request: Request):
+    """下载某个版本的热更新包（只给客户端更新器用，同样带签名时效）。"""
+    if exp < int(time.time()):
+        raise HTTPException(403, "下载链接已过期，请重新检查更新")
+    if not hmac.compare_digest(sig, sign_hot(rid, exp)):
+        raise HTTPException(403, "下载链接无效")
+    c = conn()
+    try:
+        r = c.execute("SELECT * FROM releases WHERE id=?", (rid,)).fetchone()
+        if not r or not r["hot_path"]:
+            raise HTTPException(404, "这个版本没有热更新包")
+        path = r["hot_path"]
+        if not os.path.isfile(path):
+            raise HTTPException(404, "热更新包文件不在了，请联系站长重新发布")
+        return FileResponse(path, filename=r["hot_filename"] or "hot_update.zip",
+                            media_type="application/zip")
     finally:
         c.close()
 
@@ -993,12 +1058,20 @@ def api_admin_release(body: AdminRelease, a=Depends(admin_user)):
         path = os.path.join(RELEASE_DIR, path)
     if not os.path.isfile(path):
         raise HTTPException(400, "找不到安装包文件：%s" % path)
-    return _publish(path, body.version, body.notes or "", a)
+    hot_path = (body.hot_path or "").strip()
+    if hot_path:
+        if not hot_path.startswith(("\\\\", "/")) and not re.match(r"^[A-Za-z]:[\\/]", hot_path):
+            hot_path = os.path.join(RELEASE_DIR, hot_path)
+        if not os.path.isfile(hot_path):
+            raise HTTPException(400, "找不到热更新包文件：%s" % hot_path)
+    return _publish(path, body.version, body.notes or "", a, hot_path)
 
 
 @app.post("/api/admin/release/upload")
 async def api_admin_release_upload(version: str = Form(...), notes: str = Form(""),
-                                   file: UploadFile = File(...), a=Depends(admin_user)):
+                                   file: UploadFile = File(...),
+                                   hot_file: Optional[UploadFile] = File(None),
+                                   a=Depends(admin_user)):
     name = os.path.basename(file.filename or "setup.exe")
     dst = os.path.join(RELEASE_DIR, name)
     with open(dst, "wb") as f:
@@ -1007,10 +1080,20 @@ async def api_admin_release_upload(version: str = Form(...), notes: str = Form("
             if not chunk:
                 break
             f.write(chunk)
-    return _publish(dst, version, notes, a)
+    hot_dst = ""
+    if hot_file and hot_file.filename:
+        hname = os.path.basename(hot_file.filename or "hot_update.zip")
+        hot_dst = os.path.join(RELEASE_DIR, hname)
+        with open(hot_dst, "wb") as f:
+            while True:
+                chunk = await hot_file.read(1 << 20)
+                if not chunk:
+                    break
+                f.write(chunk)
+    return _publish(dst, version, notes, a, hot_dst)
 
 
-def _publish(path, version, notes, a):
+def _publish(path, version, notes, a, hot_path=""):
     h = hashlib.sha256()
     size = 0
     with open(path, "rb") as f:
@@ -1020,14 +1103,27 @@ def _publish(path, version, notes, a):
                 break
             h.update(b)
             size += len(b)
+    hh = hashlib.sha256()
+    hsize = 0
+    if hot_path:
+        with open(hot_path, "rb") as f:
+            while True:
+                b = f.read(1 << 20)
+                if not b:
+                    break
+                hh.update(b)
+                hsize += len(b)
     c = conn()
     try:
-        c.execute("INSERT INTO releases(version,filename,path,size,sha256,notes,published_at)"
-                  " VALUES(?,?,?,?,?,?,?)",
-                  (version, os.path.basename(path), path, size, h.hexdigest(), notes, now()))
+        c.execute("INSERT INTO releases(version,filename,path,size,sha256,notes,published_at,"
+                  "hot_filename,hot_path,hot_size,hot_sha256) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                  (version, os.path.basename(path), path, size, h.hexdigest(), notes, now(),
+                   os.path.basename(hot_path) if hot_path else "", hot_path,
+                   hsize, hh.hexdigest() if hot_path else ""))
         log(c, a["id"], a["username"], "admin_release:%s" % version)
         c.commit()
-        return {"ok": True, "version": version, "size": size, "sha256": h.hexdigest()}
+        return {"ok": True, "version": version, "size": size, "sha256": h.hexdigest(),
+                "hot_size": hsize, "hot_sha256": hh.hexdigest() if hot_path else ""}
     finally:
         c.close()
 

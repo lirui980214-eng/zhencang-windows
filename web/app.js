@@ -78,8 +78,12 @@ function closeFrame() {
   });
 })();
 
-/* 客户端版更新：后台静默下载，下完再问要不要装，全程不打断使用 */
-const UPDATE_STATE = { checking: false, timer: null, busy: false };
+/* 客户端版更新：先弹窗提醒 → 用户同意后后台静默更新（不关窗口/不打断使用）
+   → 新服务起来后弹窗提示按 Ctrl+F5 刷新。安装路径、素材库和用户数据都不动。 */
+const UPDATE_STATE = {
+  checking: false, timer: null, busy: false, ver: '',
+  downSince: 0, prompted: '', acking: false,
+};
 
 function updBar(html) {
   const el = document.getElementById('updBar');
@@ -92,6 +96,49 @@ function updBar(html) {
 function updFmt(n) {
   n = Number(n) || 0;
   return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.round(n / 1024) + ' KB';
+}
+
+function updModalHide() {
+  const m = document.getElementById('updModal');
+  if (m) m.hidden = true;
+}
+
+function updModalShow(title, bodyHtml, buttons) {
+  let m = document.getElementById('updModal');
+  if (!m) {
+    m = document.createElement('div');
+    m.id = 'updModal';
+    m.className = 'modal';
+    document.body.appendChild(m);
+  }
+  const acts = (buttons || []).map((b, i) =>
+    `<button class="btn${b.ghost ? ' ghost' : ''}" id="updAct${i}" style="flex:1">${b.label}</button>`).join('');
+  m.innerHTML = `<div class="modalBox" style="width:min(460px,92vw)">
+    <div class="modalHead"><span>${esc(title || '')}</span></div>
+    <div class="modalBody">
+      ${bodyHtml || ''}
+      <div style="display:flex;gap:8px;margin-top:12px">${acts}</div>
+    </div>
+  </div>`;
+  m.hidden = false;
+  (buttons || []).forEach((b, i) => {
+    const el = m.querySelector('#updAct' + i);
+    if (el) el.onclick = () => { if (b.onclick) b.onclick(); };
+  });
+}
+
+function updPrompt(dd) {
+  UPDATE_STATE.prompted = String(dd.latest || '');
+  const note = String(dd.notes || '').trim();
+  updModalShow('发现新版本 v' + (dd.latest || ''), `
+    <div style="font-size:13px;line-height:1.9;color:#c7d0da">
+      当前版本 <b>v${esc(dd.current || '')}</b>，新版本 <b style="color:#e2b25a">v${esc(dd.latest || '')}</b>。<br>
+      更新会在后台静默完成，不打断你正在做的事；安装目录、素材库和你保存的账号/设置都保持不变。更新完成后会再提示你刷新。
+      ${note ? `<div style="margin-top:8px;color:#9aa3ad;white-space:pre-wrap">${esc(note)}</div>` : ''}
+    </div>`, [
+      { label: '立即更新', onclick: () => { updModalHide(); updStart(dd.latest || '', dd); } },
+      { label: '稍后', ghost: true, onclick: () => updModalHide() },
+    ]);
 }
 
 async function checkVersionUpdate(manual, el) {
@@ -110,20 +157,9 @@ async function checkVersionUpdate(manual, el) {
       if (manual) toast('已是最新版本 v' + (dd.current || ''));
       return;
     }
-    if (!manual) {
-      try { if (localStorage.getItem('zc.update.skip.' + dd.latest) === '1') return; } catch (e) {}
-    }
-    updBar('<span class="updTxt">发现新版本 v' + esc(dd.latest) + '（当前 v' + esc(dd.current || '') +
-      '），可以后台下载，不耽误你继续用</span>' +
-      '<button class="updBtn" id="updGo">后台下载</button>' +
-      '<button class="updBtn ghost" id="updSkip">稍后</button>');
-    const go = document.getElementById('updGo');
-    const sk = document.getElementById('updSkip');
-    if (go) go.onclick = () => updStart(dd.latest);
-    if (sk) sk.onclick = () => {
-      try { localStorage.setItem('zc.update.skip.' + dd.latest, '1'); } catch (e) {}
-      updBar('');
-    };
+    if (!manual && UPDATE_STATE.prompted === String(dd.latest || '')) return;
+    if (UPDATE_STATE.busy) return;
+    updPrompt(dd);
   } catch (e) {
     if (manual) toast('检查更新失败：' + e);
   } finally {
@@ -132,31 +168,96 @@ async function checkVersionUpdate(manual, el) {
   }
 }
 
-async function updStart(ver) {
+function updErrorModal(d) {
+  updModalShow('更新没有完成', `
+    <div style="font-size:13px;line-height:1.85;color:#c7d0da">
+      ${esc(d.msg || '自动更新失败')}<br>
+      旧版本和你的数据都还在；可以重试，或到官网下载安装包手动覆盖安装。
+    </div>`, [
+      { label: '重试', onclick: () => { updModalHide(); updStart(d.version || UPDATE_STATE.ver || '', d); } },
+      { label: '知道了', ghost: true, onclick: () => { updModalHide(); updAck(); } },
+    ]);
+}
+
+function updDoneModal(d) {
+  updModalShow('更新完成', `
+    <div style="font-size:13px;line-height:1.9;color:#c7d0da">
+      已更新到 <b style="color:#e2b25a">v${esc(d.version || '')}</b>，程序已在后台切换完成，帧藏窗口不需要关闭。<br>
+      请按 <b style="color:#e2b25a">Ctrl + F5</b> 刷新页面，即可体验新版本。
+    </div>`, [
+      { label: '知道了', onclick: () => { updModalHide(); updAck(); } },
+    ]);
+}
+
+async function updAck() {
+  if (UPDATE_STATE.acking) return;
+  UPDATE_STATE.acking = true;
+  try { await _rawFetch('/api/update/ack', { method: 'POST' }); } catch (e) {}
+  UPDATE_STATE.acking = false;
+}
+
+async function updStart(ver, dd) {
   if (UPDATE_STATE.busy) return;
   UPDATE_STATE.busy = true;
-  updBar('<span class="updTxt">正在后台下载 v' + esc(ver || '') + '…</span>' +
-    '<span class="updPct" id="updPct">0%</span>' +
-    '<span class="updTxt sub">可以继续用，下完会提醒你</span>');
+  UPDATE_STATE.ver = String(ver || '');
+  UPDATE_STATE.downSince = 0;
+  updBar('<span class="updTxt">正在准备更新 v' + esc(ver || '') + '…</span>' +
+    '<span class="updTxt sub">可以继续用，不需要关闭窗口</span>');
   try {
     const r = await _rawFetch('/api/update/download', { method: 'POST' });
     const d = await r.json();
     if (!d || !d.ok) {
       UPDATE_STATE.busy = false;
-      updBar('<span class="updTxt">下载没启动：' + esc((d && d.msg) || '未知原因') + '</span>' +
-        '<button class="updBtn" id="updRetry">重试</button>');
-      const b = document.getElementById('updRetry');
-      if (b) b.onclick = () => updStart(ver);
+      updErrorModal({ version: ver, msg: '更新没有启动：' + ((d && d.msg) || '未知原因') });
       return;
     }
+    if (d.version) UPDATE_STATE.ver = String(d.version);
     updPoll();
   } catch (e) {
     UPDATE_STATE.busy = false;
-    updBar('<span class="updTxt">下载没启动：' + esc(String(e)) + '</span>' +
-      '<button class="updBtn" id="updRetry">重试</button>');
-    const b = document.getElementById('updRetry');
-    if (b) b.onclick = () => updStart(ver);
+    updErrorModal({ version: ver, msg: '更新没有启动：' + String(e) });
   }
+}
+
+function updProgressText(d) {
+  const pct = Math.max(0, Math.min(100, Number(d.pct) || 0)).toFixed(0) + '%';
+  const sub = d.total ? (' · ' + updFmt(d.got) + '/' + updFmt(d.total)) : '';
+  if (d.status === 'downloading') return { txt: '正在后台下载 v' + esc(d.version || '') + '…', pct: pct + sub };
+  if (d.status === 'verifying') return { txt: '正在校验更新包…', pct: pct };
+  if (d.status === 'extracting') return { txt: '正在准备新版本文件…', pct: pct };
+  if (d.status === 'applying') return { txt: '正在切换到新版本，页面不需要关闭，请稍候…', pct: '100%' };
+  return { txt: '正在更新…', pct: '' };
+}
+
+function updHandleState(d, resume) {
+  if (!d || !d.status) return;
+  if (d.status === 'downloading' || d.status === 'verifying' || d.status === 'extracting' || d.status === 'applying') {
+    UPDATE_STATE.busy = true;
+    UPDATE_STATE.downSince = 0;
+    if (d.version) UPDATE_STATE.ver = String(d.version);
+    const p = updProgressText(d);
+    updBar('<span class="updTxt">' + p.txt + '</span>' +
+      '<span class="updPct">' + esc(p.pct) + '</span>' +
+      '<span class="updTxt sub">可以继续用，更新不会打断你</span>');
+    clearTimeout(UPDATE_STATE.timer);
+    UPDATE_STATE.timer = setTimeout(updPoll, 800);
+    return;
+  }
+  if (d.status === 'done') {
+    UPDATE_STATE.busy = false;
+    clearTimeout(UPDATE_STATE.timer);
+    updBar('');
+    updDoneModal(d);
+    return;
+  }
+  if (d.status === 'error') {
+    UPDATE_STATE.busy = false;
+    clearTimeout(UPDATE_STATE.timer);
+    updBar('');
+    updErrorModal(d);
+    return;
+  }
+  if (resume && d.status === 'idle') return;
 }
 
 async function updPoll() {
@@ -164,72 +265,44 @@ async function updPoll() {
   let d = null;
   try {
     const r = await _rawFetch('/api/update/progress');
-    d = await r.json();
+    if (r && r.ok) d = await r.json();
   } catch (e) {}
-  if (!d) { UPDATE_STATE.timer = setTimeout(updPoll, 2500); return; }
-
-  if (d.status === 'downloading') {
-    const p = document.getElementById('updPct');
-    if (p) p.textContent = (Number(d.pct) || 0).toFixed(0) + '%' +
-      (d.total ? ' · ' + updFmt(d.got) + '/' + updFmt(d.total) : '');
+  if (!d) {
+    if (!UPDATE_STATE.busy) return;
+    if (!UPDATE_STATE.downSince) UPDATE_STATE.downSince = Date.now();
+    const sec = Math.round((Date.now() - UPDATE_STATE.downSince) / 1000);
+    updBar('<span class="updTxt">正在切换到新版本，页面不需要关闭，请稍候…</span>' +
+      '<span class="updPct">' + sec + 's</span>');
+    if (sec > 90) {
+      UPDATE_STATE.busy = false;
+      updBar('');
+      updErrorModal({ version: UPDATE_STATE.ver, msg: '更新服务长时间没有响应，请重新打开帧藏查看更新结果' });
+      return;
+    }
     UPDATE_STATE.timer = setTimeout(updPoll, 1000);
     return;
   }
-  if (d.status === 'ready') {
-    UPDATE_STATE.busy = false;
-    updBar('');
-    updReadyModal(d);
-    return;
-  }
-  if (d.status === 'error') {
-    UPDATE_STATE.busy = false;
-    updBar('<span class="updTxt">下载失败：' + esc(d.msg || '') + '</span>' +
-      '<button class="updBtn" id="updRetry">重试</button>');
-    const b = document.getElementById('updRetry');
-    if (b) b.onclick = () => updStart(d.version || '');
-    return;
-  }
-  UPDATE_STATE.timer = setTimeout(updPoll, 2500);
+  UPDATE_STATE.downSince = 0;
+  updHandleState(d, false);
 }
 
-/* 下载完成后弹窗：这是唯一会打断操作的提示，因为接下来要覆盖安装 */
-function updReadyModal(d) {
-  let m = document.getElementById('updModal');
-  if (!m) {
-    m = document.createElement('div');
-    m.id = 'updModal';
-    m.className = 'modal';
-    document.body.appendChild(m);
-  }
-  m.innerHTML = `<div class="modalBox" style="width:min(420px,92vw)">
-    <div class="modalHead"><span>新版本已下载完成</span></div>
-    <div class="modalBody">
-      <div style="font-size:13px;line-height:1.85;color:#c7d0da">
-        <b style="color:#e2b25a">v${esc(d.version || '')}</b> 已在后台下好（${updFmt(d.got)}）。<br>
-        现在安装会关闭帧藏，装完自动重新打开，素材库、标签、账号都不动。
-      </div>
-      <div style="display:flex;gap:8px;margin-top:8px">
-        <button class="btn" id="updNow" style="flex:1">立即安装</button>
-        <button class="btn ghost" id="updLater" style="flex:1">稍后</button>
-      </div>
-    </div>
-  </div>`;
-  m.hidden = false;
-  const n = m.querySelector('#updNow');
-  const l = m.querySelector('#updLater');
-  if (n) n.onclick = () => { m.hidden = true; updInstall(); };
-  if (l) l.onclick = () => { m.hidden = true; };
-}
-
-async function updInstall() {
-  updBar('<span class="updTxt">正在启动安装程序，帧藏会关闭，装完自动打开…</span>');
+async function updResume() {
   try {
-    const r = await _rawFetch('/api/update/install', { method: 'POST' });
+    const r = await _rawFetch('/api/update/progress');
+    if (!r.ok) return false;
     const d = await r.json();
-    if (!d || !d.ok) toast('启动安装失败：' + esc((d && d.msg) || ''));
-  } catch (e) {
-    toast('启动安装失败：' + e);
-  }
+    if (!d || !d.status || d.status === 'idle') return false;
+    if (d.status === 'done') { updDoneModal(d); return true; }
+    if (d.status === 'error') { updErrorModal(d); return true; }
+    if (d.status === 'downloading' || d.status === 'verifying' ||
+        d.status === 'extracting' || d.status === 'applying') {
+      UPDATE_STATE.busy = true;
+      UPDATE_STATE.downSince = 0;
+      updHandleState(d, true);
+      return true;
+    }
+  } catch (e) {}
+  return false;
 }
 
 (async function initVersionChip() {
@@ -259,7 +332,10 @@ async function updInstall() {
     }
   } catch (e) {}
   el.onclick = () => checkVersionUpdate(true, el);
-  setTimeout(() => checkVersionUpdate(false, el), 4500);
+  setTimeout(async () => {
+    const resumed = await updResume();
+    if (!resumed) checkVersionUpdate(false, el);
+  }, 3500);
 })();
 
 /* 顶栏最右的头像按钮：有头像显示头像，没有就显示昵称首字 */

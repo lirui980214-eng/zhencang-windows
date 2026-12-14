@@ -98,7 +98,72 @@ def _gc_cache_later(host_dir: str) -> None:
     threading.Thread(target=_run, daemon=True, name="cache-gc").start()
 
 
+def _install_host_watchdog() -> None:
+    """热更新时新服务由独立助手拉起，不归原生宿主直接管理。
+
+    助手会设置 ZC_HOST_PID=宿主进程号；宿主一退出，新服务（连同它拉起的
+    BiliHost 等子进程）必须跟着退，避免关软件后留下孤儿后台。
+    """
+    if os.name != "nt":
+        return
+    raw = (os.environ.get("ZC_HOST_PID") or "").strip()
+    if not raw.isdigit():
+        return
+    try:
+        import ctypes
+        import subprocess
+        import threading
+        from ctypes import wintypes
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        k32.OpenProcess.restype = wintypes.HANDLE
+        k32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+        k32.GetExitCodeProcess.restype = wintypes.BOOL
+        k32.GetExitCodeProcess.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
+        k32.CloseHandle.restype = wintypes.BOOL
+        k32.CloseHandle.argtypes = [wintypes.HANDLE]
+    except Exception:
+        return
+    hp = int(raw)
+    if hp <= 0:
+        return
+
+    def _alive() -> bool:
+        h = k32.OpenProcess(0x1000, False, hp)
+        if not h:
+            return False
+        try:
+            code = wintypes.DWORD(0)
+            if not k32.GetExitCodeProcess(h, ctypes.byref(code)):
+                return False
+            return int(code.value) == 259
+        finally:
+            k32.CloseHandle(h)
+
+    def _run() -> None:
+        while True:
+            time.sleep(2.0)
+            try:
+                if _alive():
+                    continue
+                print("[startup] host %d exited, closing service tree" % hp, flush=True)
+                try:
+                    subprocess.run(["taskkill", "/F", "/T", "/PID", str(os.getpid())],
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                   timeout=10, creationflags=0x08000000)
+                except Exception:
+                    pass
+            except Exception:
+                pass
+            os._exit(0)
+
+    if _alive():
+        threading.Thread(target=_run, daemon=True, name="host-watchdog").start()
+    else:
+        os._exit(0)
+
+
 def main():
+    _install_host_watchdog()
     _mark("import db")
     import db
     _mark("import app")

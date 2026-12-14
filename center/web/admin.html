@@ -102,8 +102,10 @@
         <div class="row" style="margin-top:10px">
           <button class="btn primary sm" id="btnRel">登记并发布</button>
           <input type="file" id="rFile" style="max-width:260px">
+          <input type="file" id="rHot" title="热更新包（可选，.zip）" style="max-width:220px">
           <button class="btn sm" id="btnUp">上传并发布</button>
         </div>
+        <p class="small" style="margin:6px 0 0">安装包必选；热更新包可选（给已安装用户后台静默更新，不上传则只能整包安装）。</p>
         <div class="msg" id="mr"></div>
       </div>
       <div class="tblwrap"><table>
@@ -202,7 +204,7 @@ async function loadInvites(){
 async function loadRels(){
   try{
     var d=await jget('/api/admin/releases');
-    document.getElementById('rbody').innerHTML=d.items.length?d.items.map(r=>'<tr><td>'+r.id+'</td><td>v'+esc(r.version)+'</td><td class="small">'+esc(r.filename)+'</td><td>'+fmtSize(r.size)+'</td><td>'+r.count+'</td><td class="small">'+esc(r.published_at)+'</td><td class="mono">'+esc((r.sha256||'').slice(0,16))+'…</td></tr>').join(''):'<tr><td colspan="7" class="small">还没发布版本</td></tr>';
+    document.getElementById('rbody').innerHTML=d.items.length?d.items.map(r=>'<tr><td>'+r.id+'</td><td>v'+esc(r.version)+'</td><td class="small">'+esc(r.filename)+(r.hot_filename?'<br><span style="color:#e2b25a">热包 '+esc(fmtSize(r.hot_size))+'</span>':'')+'</td><td>'+fmtSize(r.size)+'</td><td>'+r.count+'</td><td class="small">'+esc(r.published_at)+'</td><td class="mono">'+esc((r.sha256||'').slice(0,16))+'…</td></tr>').join(''):'<tr><td colspan="7" class="small">还没发布版本</td></tr>';
   }catch(e){}
 }
 
@@ -230,6 +232,7 @@ document.getElementById('btnUp').onclick=async()=>{
   if(!f){m.className='msg err';m.textContent='先选安装包文件';return}
   if(!v){m.className='msg err';m.textContent='先填版本号';return}
   var fd=new FormData(); fd.append('version',v); fd.append('notes',document.getElementById('rNotes').value); fd.append('file',f);
+  var hf=document.getElementById('rHot').files[0]; if(hf) fd.append('hot_file',hf);
   m.className='msg'; m.textContent='上传中，大包要等一会…';
   try{ var r=await fetch('/api/admin/release/upload',{method:'POST',body:fd}); var d=await r.json();
     if(!r.ok) throw new Error(d.detail||'上传失败');
