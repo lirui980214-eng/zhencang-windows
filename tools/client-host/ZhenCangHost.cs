@@ -1296,7 +1296,7 @@ namespace ZhenCangHost
                 {
                     using (TcpClient client = new TcpClient())
                     {
-                        if (!client.ConnectAsync(IPAddress.Loopback, port).Wait(180)) continue;
+                        if (!client.ConnectAsync(IPAddress.Loopback, port).Wait(5)) continue;
                         NetworkStream stream = client.GetStream();
                         byte[] data = Encoding.ASCII.GetBytes("CLOSE\n");
                         stream.Write(data, 0, data.Length);
